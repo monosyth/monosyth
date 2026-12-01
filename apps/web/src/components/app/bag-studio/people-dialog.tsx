@@ -36,7 +36,7 @@ export function People({ client, onNotice }: { client: BagClient; onNotice: (tex
   }
   const add = (event: FormEvent) => { event.preventDefault(); if (email.trim()) void change("add", email); };
   async function copyLink() {
-    try { await navigator.clipboard.writeText(`${window.location.origin}/bags`); onNotice("Link copied"); } catch { onNotice("Copying was blocked by the browser"); }
+    try { await navigator.clipboard.writeText(`${window.location.origin}/bag-studio`); onNotice("Link copied"); } catch { onNotice("Copying was blocked by the browser"); }
   }
 
   return (
@@ -61,7 +61,7 @@ export function People({ client, onNotice }: { client: BagClient; onNotice: (tex
         </ul>
       ) : people ? <p className={styles.lead}>No one is invited yet.</p> : null}
       <div className={styles.peopleLink}>
-        <span>monosyth.com/bags</span>
+        <span>monosyth.com/bag-studio</span>
         <button type="button" className={styles.quiet} onClick={() => void copyLink()}>Copy link</button>
       </div>
       <p className={styles.fine}>Inviting does not send an email. Removing someone stops their access right away and keeps their bags in case you invite them again.</p>

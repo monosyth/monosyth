@@ -16,7 +16,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // The bag studio moved out of the private area. Browsers carry the #bag and #open parts along.
-      { source: "/app/bag-studio", destination: "/bags", permanent: false },
+      { source: "/app/bag-studio", destination: "/bag-studio", permanent: false },
+      // Facebook keeps an old preview of /bags that sends Messenger taps to the homepage. Share /bag-studio instead.
+      { source: "/bags", destination: "/bag-studio", permanent: false },
       ...domainMatches("www\\.vtmultifamily\\.com").map(match => ({
       source: "/:path*",
       has: [match],

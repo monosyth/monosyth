@@ -14,8 +14,8 @@ export function inAppBrowser(userAgent: string): "ios" | "android" | null {
 export function escapeHref(kind: "ios" | "android", href: string) {
   const url = new URL(href);
   const rest = `${url.host}${url.pathname}${url.search}`;
-  // A hash cannot travel in an intent, which uses it for its own settings, so it goes along as a fallback address.
+  // Android reads an intent's settings from its last #, so the page's own hash stays in front of them.
   return kind === "ios"
     ? `x-safari-https://${rest}${url.hash}`
-    : `intent://${rest}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url.href)};end`;
+    : `intent://${rest}${url.hash}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url.href)};end`;
 }

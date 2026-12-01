@@ -14,8 +14,8 @@ export const metadata: Metadata = {
   description,
   robots: { index: false, follow: false },
   referrer: "no-referrer",
-  alternates: { canonical: `${siteUrl}/bags` },
-  openGraph: { title: "Bag studio", description, url: `${siteUrl}/bags`, siteName: "Monosyth", type: "website", images: [preview] },
+  alternates: { canonical: `${siteUrl}/bag-studio` },
+  openGraph: { title: "Bag studio", description, url: `${siteUrl}/bag-studio`, siteName: "Monosyth", type: "website", images: [preview] },
   twitter: { card: "summary_large_image", title: "Bag studio", description, images: [preview] },
 };
 

@@ -4,7 +4,7 @@ Every font the site uses is served from `public/fonts`. Nothing is fetched from 
 intermittently answers with addresses Next.js 16.2.0 cannot read ("next/font/google queries have exactly one entry"),
 which made deploys fail at random. ESLint blocks `next/font/google` so it does not come back.
 
-- `site.css` is loaded everywhere, `inter.css` by the homepage, `/app` and `/bags`, and `move.css` by `/move`.
+- `site.css` is loaded everywhere, `inter.css` by the homepage, `/app` and `/bag-studio`, and `move.css` by `/move`.
 - The files, character ranges and fallback metrics are the ones `next/font/google` produced on November 30, 2026.
 - File names carry a hash of their contents and are cached for a year. A changed file needs a new name.
 - All eight families are under the SIL Open Font License; the licenses are in `public/fonts/licenses`.

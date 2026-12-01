@@ -69,15 +69,17 @@ export function BagPatternStudio() {
 /** For a link opened inside Messenger or Instagram, where Google will not sign anyone in. */
 function OpenElsewhere({ kind, onAnyway }: { kind: "ios" | "android"; onAnyway: () => void }) {
   const [copied, setCopied] = useState("");
+  const [blocked, setBlocked] = useState(false);
   const browser = kind === "ios" ? "Safari" : "Chrome";
   const copy = async () => {
-    try { await navigator.clipboard.writeText(window.location.href); setCopied("Link copied. Paste it into your browser."); } catch { setCopied("Copying was blocked. The address is monosyth.com/bags."); }
+    try { await navigator.clipboard.writeText(window.location.href); setCopied("Link copied. Paste it into your browser."); } catch { setBlocked(true); setCopied("Copying was blocked. Press and hold the address above to copy it."); }
   };
   return (
     <Welcome title={`Open in ${browser}`}>
       <p>This link opened inside another app, and Google does not allow signing in there. Open it in {browser} to use the bag studio.</p>
       <a href={escapeHref(kind, window.location.href)} className={styles.primary}>Open in {browser}</a>
       <button type="button" className={styles.quiet} onClick={() => void copy()}>Copy link</button>
+      {blocked ? <input className={styles.address} readOnly aria-label="Address of this page" value={window.location.href} onFocus={(event) => event.target.select()} /> : null}
       <p role="status">{copied || (kind === "ios" ? "If nothing happens, tap the ••• or the compass in this window, then choose Open in browser." : "If nothing happens, tap the ⋮ at the top of this window, then choose Open in Chrome.")}</p>
       <button type="button" className={styles.textButton} onClick={onAnyway}>Try here anyway</button>
     </Welcome>

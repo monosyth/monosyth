@@ -1,6 +1,6 @@
 # Bag studio accounts and sync
 
-Page: `/bags` (the old `/app/bag-studio` address redirects there and keeps `#bag` and `#open` links).
+Page: `/bag-studio` (the old `/bags` and `/app/bag-studio` addresses redirect there and keep `#bag` and `#open` links). Share `/bag-studio`, never `/bags`: Facebook saved a wrong preview of `/bags` that opens the homepage from Messenger.
 
 ## Who gets in
 

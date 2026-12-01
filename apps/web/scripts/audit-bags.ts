@@ -372,7 +372,11 @@ test("links opened inside chat apps are sent to a real browser, and real browser
     ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/142.0 Safari/537.36", null],
   ];
   for (const [agent, expected] of cases) assert.equal(inAppBrowser(agent), expected, agent);
-  assert.equal(escapeHref("ios", "https://monosyth.com/bags#bag=abc"), "x-safari-https://monosyth.com/bags#bag=abc");
-  const intent = escapeHref("android", "https://monosyth.com/bags#bag=abc");
-  assert.ok(intent.startsWith("intent://monosyth.com/bags#Intent;scheme=https;") && intent.includes(encodeURIComponent("https://monosyth.com/bags#bag=abc")));
+  assert.equal(escapeHref("ios", "https://monosyth.com/bag-studio#bag=abc"), "x-safari-https://monosyth.com/bag-studio#bag=abc");
+  const intent = escapeHref("android", "https://monosyth.com/bag-studio#bag=abc");
+  assert.ok(intent.startsWith("intent://monosyth.com/bag-studio#bag=abc#Intent;scheme=https;") && intent.includes(encodeURIComponent("https://monosyth.com/bag-studio#bag=abc")));
+  // What Android makes of it: everything before the last # is the address.
+  const address = (href: string) => href.slice(0, href.lastIndexOf("#")).replace("intent://", "https://");
+  assert.equal(address(intent), "https://monosyth.com/bag-studio#bag=abc");
+  assert.equal(address(escapeHref("android", "https://monosyth.com/bag-studio")), "https://monosyth.com/bag-studio");
 });
