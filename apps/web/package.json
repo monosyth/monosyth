@@ -13,6 +13,7 @@
     "start": "next start",
     "lint": "eslint",
     "audit:bag-studio": "tsx scripts/audit-bag-pattern-math.ts && tsx scripts/audit-bag-studio-storage.ts && tsx scripts/audit-cut-layout.ts && tsx scripts/audit-sewing-guide.ts && tsx scripts/audit-bag-studio.ts",
+    "audit:bags": "tsx --test scripts/audit-bags.ts",
     "audit:bag-preview": "tsx scripts/audit-bag-preview-3d.ts",
     "audit:quilting": "tsx scripts/audit-quilt-geometry.ts",
     "camera:capture": "node scripts/capture-station-camera.mjs",

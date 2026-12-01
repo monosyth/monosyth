@@ -87,12 +87,12 @@ export function AppShell() {
 
         <div className={styles.grid}>
           <article className={`${styles.tile} ${styles.bags}`}>
-            <Link href="/app/bag-studio" className={styles.cover} aria-label="Bag studio">
+            <Link href="/bags" className={styles.cover} aria-label="Bag studio">
               <Image src="/app/bag-studio/patchwork.webp" alt="" width={560} height={560} unoptimized priority />
               <Image src="/app/bag-studio/dopp.webp" alt="" width={560} height={560} unoptimized priority />
             </Link>
             <div className={styles.tileText}>
-              <h2><Link href="/app/bag-studio">Bag studio</Link></h2>
+              <h2><Link href="/bags">Bag studio</Link></h2>
               <p>Design a bag, see it in 3D, then cut and sew it</p>
               <RecentBags owner={user?.uid ?? ""} />
             </div>

@@ -100,7 +100,9 @@ export type BagStudioStoredState = {
 
 export const BAG_STUDIO_STORAGE_KEY = "monosyth:bag-pattern-studio:v1";
 export const BAG_STUDIO_SCHEMA_VERSION = 3;
+/** How many bags one person can make. Two devices joining one account may briefly hold more. */
 export const MAX_SAVED_BAGS = 60;
+export const MAX_STORED_BAGS = 240;
 
 const closures: BagClosure[] = [
   "open-tote",
@@ -160,6 +162,11 @@ function shortText(value: unknown, fallback = "", maxLength = 80) {
   return typeof value === "string"
     ? value.replace(/\s+/g, " ").trim().slice(0, maxLength)
     : fallback;
+}
+
+/** Ids travel in web addresses and database paths, so only plain characters are kept. */
+function bagId(value: unknown, fallback = "") {
+  return shortText(value, fallback, 120).replace(/[^A-Za-z0-9-]/g, "-").replace(/^-+/, "");
 }
 
 function timestamp(value: unknown, fallback: string) {
@@ -453,7 +460,7 @@ export function parseBagStudioState(
           .map((saved, index): SavedBagDesign => {
             const createdAt = timestamp(saved.createdAt, now);
             return {
-              id: shortText(saved.id, `recovered-${index}-${Date.now()}`, 120),
+              id: bagId(saved.id, `recovered-${index}-${Date.now()}`),
               name: shortText(saved.name, `Recovered bag ${index + 1}`),
               createdAt,
               updatedAt: timestamp(saved.updatedAt, createdAt),
@@ -465,13 +472,9 @@ export function parseBagStudioState(
             saved.id.length > 0 &&
             all.findIndex((candidate) => candidate.id === saved.id) === index
           )
-          .slice(0, MAX_SAVED_BAGS)
+          .slice(0, MAX_STORED_BAGS)
       : [];
-    const requestedActiveId = shortText(
-      workingCopy.activeSavedBagId,
-      "",
-      120,
-    );
+    const requestedActiveId = bagId(workingCopy.activeSavedBagId);
     const activeSavedBagId = savedBags.some(
       (saved) => saved.id === requestedActiveId,
     )

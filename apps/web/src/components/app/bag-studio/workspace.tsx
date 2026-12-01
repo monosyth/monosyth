@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cloneElement, useCallback, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import type { BagClient } from "@/lib/bags/client";
+import type { Access } from "@/lib/bags/local";
 import { MAX_SAVED_BAGS, encodeBagStudioShare, type SavedBagDesign } from "@/lib/sewing/bag-studio-storage";
 import { starters } from "./constants";
 import { CutView, Layout, groupColor } from "./cut-view";
@@ -12,10 +14,12 @@ import { defaultFabrics } from "@/lib/sewing/fabric-look";
 import { finishedSize, inches, pretty } from "./format";
 import { BagGrid, StarterGrid } from "./gallery";
 import { Icon } from "./glyphs";
+import { People } from "./people-dialog";
 import { patternPageCount, patternPages, patternSvg, type Paper } from "./print-pattern";
 import { SewView } from "./sew-view";
 import { Stage, type StageView } from "./stage";
 import { useStudio, type Studio } from "./use-studio";
+import { photosUsed, useSync, type SyncState } from "./use-sync";
 import styles from "./studio.module.css";
 
 type View = "design" | "cut" | "sew";
@@ -30,32 +34,67 @@ function Mark() {
   );
 }
 
-export function BagWorkspace({ owner }: { owner: string }) {
+export type BagAccount = {
+  client: BagClient;
+  email: string;
+  access: Access;
+  /** Only for the bags-only sign-in. Someone here through /app signs out there. */
+  signOut: ((forget: { photos: string[]; bags: string[] } | null) => Promise<void>) | null;
+};
+
+type Session = BagAccount & { owner: string; sync: SyncState; leave: () => void; showPeople: () => void };
+
+const saveText: Record<SyncState, string> = {
+  waiting: "Saving…", synced: "Saved", offline: "Saved on this device", denied: "Saved on this device",
+  full: "Your account is full", "device-full": "This device is out of room",
+};
+
+export function BagWorkspace({ owner, account, onAccess, onDenied }: { owner: string; account: BagAccount; onAccess: (access: Access) => void; onDenied: (message: string, expired: boolean) => void }) {
   const studio = useStudio(owner);
-  const [notice, setNotice] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null);
+  const [notice, setNotice] = useState<{ text: string } | null>(null);
+  const sync = useSync({ owner, client: account.client, flush: studio.flush, version: studio.version, onAccess, onDenied,
+    onCopy: (name) => setNotice({ text: `This bag also changed on another device. Your version is saved as “${name}”.` }) });
+  const [people, setPeople] = useState(false);
+  const [leaving, setLeaving] = useState<"checking" | "unsaved" | null>(null);
   const [confirm, setConfirm] = useState<SavedBagDesign | null>(null);
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 6000);
+    const timer = window.setTimeout(() => setNotice(null), 7000);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  async function leave() {
+    setLeaving("checking");
+    const safe = await sync.run();
+    if (safe && !(studio.current && !studio.current.id)) {
+      await account.signOut?.({ photos: photosUsed(studio.bags), bags: studio.bags.map((bag) => bag.id) });
+    } else setLeaving("unsaved");
+  }
+  const session: Session = { ...account, owner, sync: sync.state, leave: () => void leave(), showPeople: () => setPeople(true) };
+  const say = (text: string) => setNotice({ text });
 
   return (
     <div className={styles.app}>
       {studio.current
-        ? <Editor studio={studio} owner={owner} onNotice={(text) => setNotice({ text })} onRemove={setConfirm} />
-        : <Home studio={studio} owner={owner} onRemove={setConfirm} />}
+        ? <Editor studio={studio} session={session} onNotice={say} onRemove={setConfirm} />
+        : <Home studio={studio} session={session} onRemove={setConfirm} />}
+      {people ? <Dialog title="People" onClose={() => setPeople(false)}><People client={account.client} onNotice={say} /></Dialog> : null}
+      {leaving === "checking" ? <div className={styles.notice} role="status" data-show>Saving before you sign out…</div> : null}
+      {leaving === "unsaved" ? (
+        <ConfirmDialog title="Some changes are only on this device" body="They could not reach your account just now. You can sign out anyway: they stay in this browser, and are saved the next time you sign in here." action="Sign out" keep="Stay"
+          onClose={() => setLeaving(null)} onConfirm={() => void account.signOut?.(null)} />
+      ) : null}
       <div className={styles.notice} role="status" aria-live="polite" data-show={notice ? true : undefined}>{notice?.text}</div>
       {confirm ? (
-        <ConfirmDialog title={`Delete “${confirm.name}”?`} body="This bag and its progress will be gone from this browser." action="Delete bag"
+        <ConfirmDialog title={`Delete “${confirm.name}”?`} body="This bag and its progress will be gone from all your devices." action="Delete bag"
           onClose={() => setConfirm(null)} onConfirm={() => { studio.remove(confirm.id); setNotice({ text: `Deleted ${confirm.name}` }); setConfirm(null); }} />
       ) : null}
     </div>
   );
 }
 
-function Home({ studio, owner, onRemove }: { studio: Studio; owner: string; onRemove: (bag: SavedBagDesign) => void }) {
+function Home({ studio, session, onRemove }: { studio: Studio; session: Session; onRemove: (bag: SavedBagDesign) => void }) {
   const start = (id: string) => {
     const starter = starters.find((item) => item.id === id);
     if (starter) studio.start(starter.name, starter.snapshot);
@@ -63,15 +102,16 @@ function Home({ studio, owner, onRemove }: { studio: Studio; owner: string; onRe
   return (
     <>
       <header className={styles.top}>
-        <Link href="/app" className={styles.mark} aria-label="Back to your studio"><Mark /></Link>
+        <HomeLink session={session} />
         <strong className={styles.topTitle}>Bag studio</strong>
+        <div className={styles.topActions}><AccountMenu session={session} /></div>
       </header>
       <main className={styles.home}>
         {studio.bags.length ? (
           <section aria-labelledby="mine">
             <h1 id="mine">Your bags</h1>
             {studio.full ? <p className={styles.lead}>The shelf is full at {MAX_SAVED_BAGS} bags. Delete one to save another.</p> : null}
-            <BagGrid bags={studio.bags} owner={owner} full={studio.full} onOpen={studio.open} onDuplicate={studio.duplicate} onRemove={onRemove} />
+            <BagGrid bags={studio.bags} owner={session.owner} full={studio.full} onOpen={studio.open} onDuplicate={studio.duplicate} onRemove={onRemove} />
           </section>
         ) : (
           <div className={styles.welcome}>
@@ -83,13 +123,13 @@ function Home({ studio, owner, onRemove }: { studio: Studio; owner: string; onRe
           {studio.bags.length ? <h2 id="start">Start a new one</h2> : <h2 id="start" className={styles.srOnly}>Starting points</h2>}
           <StarterGrid onStart={start} disabled={studio.full} />
         </section>
-        <p className={styles.fine}>Bags save by themselves, in this browser only. Use Share to move one to another device.</p>
+        <p className={styles.fine}>{session.sync === "synced" || session.sync === "waiting" ? "Bags save by themselves to your account, so they are on every device you sign in to." : "Bags are saved on this device, and will reach your account when it can be reached."}</p>
       </main>
     </>
   );
 }
 
-function Editor({ studio, owner, onNotice, onRemove }: { studio: Studio; owner: string; onNotice: (text: string) => void; onRemove: (bag: SavedBagDesign) => void }) {
+function Editor({ studio, session, onNotice, onRemove }: { studio: Studio; session: Session; onNotice: (text: string) => void; onRemove: (bag: SavedBagDesign) => void }) {
   const current = studio.current!;
   const { snapshot, progress } = current;
   const derived = useMemo(() => deriveBag(snapshot), [snapshot]);
@@ -133,7 +173,7 @@ function Editor({ studio, owner, onNotice, onRemove }: { studio: Studio; owner: 
     try { await navigator.clipboard.writeText(text); onNotice(done); } catch { onNotice("Copying was blocked by the browser"); }
   }
   const share = () => copy(`${window.location.origin}${window.location.pathname}#bag=${encodeBagStudioShare(snapshot, current.name)}`,
-    Object.values(snapshot.fabrics ?? {}).some((look) => typeof look === "object" && "print" in look && look.print === "photo") ? "Link copied. Fabric photos stay on this device." : "Link copied");
+    Object.values(snapshot.fabrics ?? {}).some((look) => typeof look === "object" && "print" in look && look.print === "photo") ? "Link copied. Your fabric photos are not part of it." : "Link copied");
   const download = () => {
     const url = URL.createObjectURL(new Blob([patternSvg(snapshot, derived, current.name)], { type: "image/svg+xml" }));
     const link = document.createElement("a");
@@ -143,16 +183,19 @@ function Editor({ studio, owner, onNotice, onRemove }: { studio: Studio; owner: 
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const status = { saving: "Saving…", saved: "Saved", full: "Shelf is full, not saved", error: "Could not save in this browser" }[studio.status];
+  const local = { saving: "Saving…", saved: "", full: "Shelf is full, not saved", error: "Could not save in this browser" }[studio.status];
+  const status = local || saveText[session.sync];
+  const trouble = studio.status === "full" || studio.status === "error" || session.sync === "full" || session.sync === "device-full";
+  const { owner } = session;
 
   return (
     <>
       <header className={styles.top}>
-        <Link href="/app" className={styles.mark} aria-label="Back to your studio"><Mark /></Link>
+        <HomeLink session={session} />
         <button type="button" className={styles.shelfButton} onClick={() => setShelf(true)}>My bags</button>
         <div className={styles.name}>
           <input aria-label="Bag name" value={current.name} maxLength={80} placeholder="Name this bag" onChange={(event) => studio.rename(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
-          <span data-status={studio.status} role="status">{status}</span>
+          <span data-trouble={trouble || undefined} role="status">{status}</span>
         </div>
         <nav className={styles.views} aria-label="Bag views">
           {([["design", "Design"], ["cut", "Cut"], ["sew", "Sew"]] as const).map(([id, label]) => (
@@ -162,7 +205,7 @@ function Editor({ studio, owner, onNotice, onRemove }: { studio: Studio; owner: 
         <div className={styles.topActions} data-view={view}>
           <button type="button" className={styles.iconButton} aria-label="Undo" title="Undo" disabled={!studio.canUndo} onClick={undo}><Icon name="undo" /></button>
           <button type="button" className={styles.iconButton} aria-label="Redo" title="Redo" disabled={!studio.canRedo} onClick={redo}><Icon name="redo" /></button>
-          <Menu open={menu} onOpen={setMenu}>
+          <Menu open={menu} onOpen={setMenu} label="Print and share" trigger={<button type="button" className={styles.shareButton}><span>Print and share</span><Icon name="more" /></button>}>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); setPrinting(true); }}><Icon name="print" />Print</button>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); void share(); }}><Icon name="link" />Copy share link</button>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); void copy(planText(current.name, snapshot, derived, fabricNeeds(snapshot, derived)), "Plan copied"); }}><Icon name="copy" />Copy plan as text</button>
@@ -206,8 +249,27 @@ function Editor({ studio, owner, onNotice, onRemove }: { studio: Studio; owner: 
   );
 }
 
-function Menu({ open, onOpen, children }: { open: boolean; onOpen: (open: boolean) => void; children: ReactNode }) {
+function HomeLink({ session }: { session: Session }) {
+  return session.access.admin
+    ? <Link href="/app" className={styles.mark} aria-label="Back to your studio"><Mark /></Link>
+    : <Link href="/" className={styles.mark} aria-label="monosyth.com"><Mark /></Link>;
+}
+
+function AccountMenu({ session }: { session: Session }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Menu open={open} onOpen={setOpen} label="Account" trigger={<button type="button" className={styles.avatar} aria-label="Account"><span>{session.email.slice(0, 1).toUpperCase() || "•"}</span></button>}>
+      <p>{session.email}<small>{saveText[session.sync]}</small></p>
+      {session.access.owner ? <button type="button" role="menuitem" onClick={() => { setOpen(false); session.showPeople(); }}><Icon name="plus" />People</button> : null}
+      {session.access.admin ? <Link role="menuitem" href="/app"><Icon name="back" />Your studio</Link> : null}
+      {session.signOut ? <button type="button" role="menuitem" onClick={() => { setOpen(false); session.leave(); }}><Icon name="next" />Sign out</button> : null}
+    </Menu>
+  );
+}
+
+function Menu({ open, onOpen, label, trigger, children }: { open: boolean; onOpen: (open: boolean) => void; label: string; trigger: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
+  const items = () => [...(root.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)") ?? [])];
   useEffect(() => {
     if (!open) return;
     root.current?.querySelector<HTMLElement>("[role=menuitem]:not(:disabled)")?.focus();
@@ -221,13 +283,12 @@ function Menu({ open, onOpen, children }: { open: boolean; onOpen: (open: boolea
       if (event.key === "Escape") { onOpen(false); root.current?.querySelector<HTMLElement>("button")?.focus(); }
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
-        const items = [...(root.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)") ?? [])];
-        const now = items.indexOf(document.activeElement as HTMLElement);
-        items[(now + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+        const list = items();
+        list[(list.indexOf(document.activeElement as HTMLElement) + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
       }
     }}>
-      <button type="button" className={styles.shareButton} aria-haspopup="menu" aria-expanded={open} onClick={() => onOpen(!open)}><span>Print and share</span><Icon name="more" /></button>
-      {open ? <div role="menu" aria-label="Print and share">{children}</div> : null}
+      {cloneElement(trigger, { "aria-haspopup": "menu", "aria-expanded": open, onClick: () => onOpen(!open) })}
+      {open ? <div role="menu" aria-label={label}>{children}</div> : null}
     </div>
   );
 }
@@ -250,12 +311,12 @@ function Dialog({ title, wide, onClose, children }: { title: string; wide?: bool
   );
 }
 
-function ConfirmDialog({ title, body, action, onClose, onConfirm }: { title: string; body: string; action: string; onClose: () => void; onConfirm: () => void }) {
+function ConfirmDialog({ title, body, action, keep = "Keep it", onClose, onConfirm }: { title: string; body: string; action: string; keep?: string; onClose: () => void; onConfirm: () => void }) {
   return (
     <Dialog title={title} onClose={onClose}>
       <p className={styles.lead}>{body}</p>
       <div className={styles.dialogActions}>
-        <button type="button" className={styles.quiet} onClick={onClose}>Keep it</button>
+        <button type="button" className={styles.quiet} onClick={onClose}>{keep}</button>
         <button type="button" className={styles.danger} onClick={onConfirm}>{action}</button>
       </div>
     </Dialog>

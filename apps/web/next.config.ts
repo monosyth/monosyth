@@ -14,12 +14,15 @@ const nextConfig: NextConfig = {
     "/weather/field-listen/index.html": ["./src/private/weather/field-listen/index.html"],
   },
   async redirects() {
-    return domainMatches("www\\.vtmultifamily\\.com").map(match => ({
+    return [
+      // The bag studio moved out of the private area. Browsers carry the #bag and #open parts along.
+      { source: "/app/bag-studio", destination: "/bags", permanent: false },
+      ...domainMatches("www\\.vtmultifamily\\.com").map(match => ({
       source: "/:path*",
       has: [match],
       destination: "https://vtmultifamily.com/:path*",
       permanent: true,
-    }));
+    }))];
   },
   async rewrites() {
     return {

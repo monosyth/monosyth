@@ -9,13 +9,11 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["40
 export const metadata: Metadata = {
   title: "Bag studio | Monosyth",
   description: "Design a bag, see it in 3D, then get the pattern, cutting layout and sewing steps.",
-  robots: {
-    index: false,
-    follow: false,
-  },
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
 };
 
-export default function BagStudioPage() {
+export default function BagsPage() {
   return (
     <div className={`${interTight.variable} ${inter.variable}`}>
       <BagPatternStudio />

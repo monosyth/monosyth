@@ -31,7 +31,7 @@ export function RecentBags({ owner }: { owner: string }) {
     <ul className={styles.recent} aria-label="Recent bags">
       {bags.map((bag) => (
         <li key={bag.id}>
-          <Link href={`/app/bag-studio#open=${bag.id}`}>
+          <Link href={`/bags#open=${bag.id}`}>
             {/* Data URLs from this browser; nothing to optimize. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {bag.picture ? <img src={bag.picture} alt="" /> : <i aria-hidden="true" />}

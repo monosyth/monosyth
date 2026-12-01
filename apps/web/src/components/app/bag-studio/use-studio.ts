@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BAG_STUDIO_SCHEMA_VERSION, MAX_SAVED_BAGS, bagStudioStorageKey, createSavedBagId, decodeBagStudioShare,
-  parseBagStudioState, readBagStudioState, writeBagStudioState,
+  BAG_STUDIO_SCHEMA_VERSION, MAX_SAVED_BAGS, MAX_STORED_BAGS, bagStudioStorageKey, createSavedBagId, decodeBagStudioShare,
+  readBagStudioState, writeBagStudioState,
   type BagProgress, type BagStudioSnapshot, type BagStudioStoredState, type SavedBagDesign,
 } from "@/lib/sewing/bag-studio-storage";
 import { defaultStudioSnapshot } from "./constants";
+import { SYNCED_EVENT, markDeleted } from "@/lib/bags/local";
 import { deleteThumbnail } from "./local-images";
 
 const HISTORY_LIMIT = 100;
@@ -108,18 +109,27 @@ function isUntouchedLegacy(snapshot: BagStudioSnapshot, name: string) {
 }
 
 export function useStudio(ownerId: string) {
-  const [state, setState] = useState<StudioState>(() => initialState(ownerId, typeof window === "undefined" ? "" : window.location.hash));
+  const [state, setRendered] = useState<StudioState>(() => initialState(ownerId, typeof window === "undefined" ? "" : window.location.hash));
   const [status, setStatus] = useState<SaveStatus>("saved");
   const coalesce = useRef<{ key: string; at: number }>({ key: "", at: 0 });
+  // The newest state, ahead of rendering, so a sync never reads a bag without its latest edit.
   const latest = useRef(state);
+  const setState = useCallback((update: (old: StudioState) => StudioState) => {
+    const next = update(latest.current);
+    if (next === latest.current) return;
+    latest.current = next;
+    setRendered(next);
+  }, []);
   // What this tab has changed since its last write. Everything else on the shelf belongs to storage,
   // so another tab's newer copy or deletion is never overwritten from here.
   const pending = useRef({ any: true, bags: new Set<string>(), removed: new Set<string>() });
   // Ids seen in storage. One that vanishes from there was deleted in another tab.
   const known = useRef(new Set<string>());
+  // Counts changes worth sending to the account.
+  const [version, setVersion] = useState(0);
   const touched = useCallback((id: string | null | undefined) => {
     pending.current.any = true;
-    if (id) pending.current.bags.add(id);
+    if (id) { pending.current.bags.add(id); setVersion((value) => value + 1); }
   }, []);
 
   useEffect(() => {
@@ -148,12 +158,12 @@ export function useStudio(ownerId: string) {
         autosave: true,
         progress: value.current?.progress ?? noProgress,
       },
-      savedBags: [...fresh, ...kept].slice(0, MAX_SAVED_BAGS),
+      savedBags: [...fresh, ...kept].slice(0, MAX_STORED_BAGS),
     };
     const written = writeBagStudioState(next, ownerId);
     if (written) {
       for (const bag of next.savedBags) known.current.add(bag.id);
-      pending.current = { any: false, bags: new Set(), removed };
+      pending.current = { any: false, bags: new Set(), removed: new Set() };
     }
     return written;
   }, [ownerId]);
@@ -161,8 +171,9 @@ export function useStudio(ownerId: string) {
     for (const bag of readBagStudioState(defaultStudioSnapshot, ownerId).savedBags) known.current.add(bag.id);
   }, [ownerId]);
 
+  const flush = useCallback(() => persist(latest.current), [persist]);
+
   useEffect(() => {
-    latest.current = state;
     const timer = window.setTimeout(() => {
       const written = persist(state);
       setStatus(!written ? "error" : state.current && !state.current.id ? "full" : "saved");
@@ -171,7 +182,6 @@ export function useStudio(ownerId: string) {
   }, [persist, state]);
 
   useEffect(() => {
-    const flush = () => { persist(latest.current); };
     const hidden = () => { if (document.visibilityState === "hidden") flush(); };
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", hidden);
@@ -180,23 +190,25 @@ export function useStudio(ownerId: string) {
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [persist]);
+  }, [flush]);
 
-  // Another tab saved. Follow it, unless this tab has its own newer change to the same bag.
+  // Another tab or another device saved. Follow it, unless this tab has its own newer change to the same bag.
   useEffect(() => {
-    const merge = (event: StorageEvent) => {
-      if (event.key !== bagStudioStorageKey(ownerId) || !event.newValue) return;
-      const incoming = parseBagStudioState(event.newValue, defaultStudioSnapshot).savedBags
+    const merge = () => {
+      const incoming = readBagStudioState(defaultStudioSnapshot, ownerId).savedBags
         .filter((bag) => !pending.current.removed.has(bag.id));
       const arrived = new Set(incoming.map((bag) => bag.id));
+      const seen = new Set(known.current);
+      for (const id of arrived) known.current.add(id);
       setState((old) => {
         const { bags: changed } = pending.current;
-        const unsaved = old.bags.filter((bag) => changed.has(bag.id) && !arrived.has(bag.id) && !known.current.has(bag.id));
+        // Changed here and gone there: the work wins over the deletion, and goes back on the shelf.
+        const unsaved = old.bags.filter((bag) => changed.has(bag.id) && !arrived.has(bag.id));
         const bags = [...unsaved, ...incoming.map((bag) => (changed.has(bag.id) ? old.bags.find((item) => item.id === bag.id) ?? bag : bag))];
         const id = old.current?.id;
         if (!old.current || !id || changed.has(id)) return { ...old, bags };
         const theirs = incoming.find((bag) => bag.id === id);
-        if (!theirs) return known.current.has(id) ? { current: null, bags, past: [], future: [] } : { ...old, bags };
+        if (!theirs) return seen.has(id) ? { current: null, bags, past: [], future: [] } : { ...old, bags };
         if (same(theirs.snapshot, old.current.snapshot)) {
           return { ...old, bags, current: { ...old.current, name: theirs.name, progress: theirs.progress ?? noProgress, updatedAt: theirs.updatedAt } };
         }
@@ -206,9 +218,14 @@ export function useStudio(ownerId: string) {
         };
       });
     };
-    window.addEventListener("storage", merge);
-    return () => window.removeEventListener("storage", merge);
-  }, [ownerId]);
+    const otherTab = (event: StorageEvent) => { if (event.key === bagStudioStorageKey(ownerId) && event.newValue) merge(); };
+    window.addEventListener("storage", otherTab);
+    window.addEventListener(SYNCED_EVENT, merge);
+    return () => {
+      window.removeEventListener("storage", otherTab);
+      window.removeEventListener(SYNCED_EVENT, merge);
+    };
+  }, [ownerId, setState]);
 
   /** One change. Quick repeats with the same key become one undo step; a whole drag always does. */
   const edit = useCallback((change: (snapshot: BagStudioSnapshot) => BagStudioSnapshot, key = "") => {
@@ -228,7 +245,7 @@ export function useStudio(ownerId: string) {
         future: [],
       };
     });
-  }, [touched]);
+  }, [setState, touched]);
 
   /** A change that should not become an undo step, such as turning the model. */
   const tweak = useCallback((change: Partial<BagStudioSnapshot>) => {
@@ -237,7 +254,7 @@ export function useStudio(ownerId: string) {
       touched(old.current.id);
       return { ...old, current: { ...old.current, snapshot: { ...old.current.snapshot, ...change } } };
     });
-  }, [touched]);
+  }, [setState, touched]);
 
   const step = useCallback((direction: "undo" | "redo") => {
     coalesce.current = { key: "", at: 0 };
@@ -254,7 +271,7 @@ export function useStudio(ownerId: string) {
         future: direction === "undo" ? [old.current.snapshot, ...old.future] : old.future.slice(1),
       };
     });
-  }, [touched]);
+  }, [setState, touched]);
 
   const actions = useMemo(() => {
     /** Opens a new bag with room on the shelf. Callers check `full` first; this keeps it true. */
@@ -283,10 +300,12 @@ export function useStudio(ownerId: string) {
       }),
       clearProgress: (list: keyof BagProgress) => change((current) => ({ ...current, progress: { ...current.progress, [list]: [] } })),
       start: (name: string, snapshot: BagStudioSnapshot) => {
+        persist(latest.current);
         coalesce.current = { key: "", at: 0 };
         setState((old) => begin(old, name, snapshot));
       },
       open: (id: string) => {
+        persist(latest.current);
         coalesce.current = { key: "", at: 0 };
         touched(null);
         setState((old) => {
@@ -305,6 +324,8 @@ export function useStudio(ownerId: string) {
         pending.current.any = true;
         pending.current.removed.add(id);
         deleteThumbnail(ownerId, id);
+        markDeleted(ownerId, id);
+        setVersion((value) => value + 1);
         setState((old) => {
           const bags = shelve(old).filter((bag) => bag.id !== id);
           if (old.current?.id === id) return { current: null, bags, past: [], future: [] };
@@ -318,11 +339,12 @@ export function useStudio(ownerId: string) {
         });
       },
       close: () => {
+        persist(latest.current);
         touched(null);
         setState((old) => ({ current: null, bags: shelve(old), past: [], future: [] }));
       },
     };
-  }, [edit, ownerId, step, touched, tweak]);
+  }, [edit, ownerId, persist, setState, step, touched, tweak]);
 
   const bags = useMemo(() => [...shelve(state)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [state]);
 
@@ -333,6 +355,8 @@ export function useStudio(ownerId: string) {
     full: bags.length >= MAX_SAVED_BAGS,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
+    flush,
+    version,
     ...actions,
   };
 }

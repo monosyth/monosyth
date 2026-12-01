@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { BagFabrics } from "@/lib/sewing/fabric-look";
 
-/** Fabric photos and bag thumbnails stay in this browser, beside the saved bags. */
+/** Fabric photos and bag thumbnails, kept in this browser beside the saved bags and copied to the account. */
 const photoKey = (id: string) => `monosyth:bag-studio:fabric-photo:${id}`;
 const thumbKey = (owner: string, id: string) => `monosyth:bag-studio:thumb:${owner}:${id}`;
+export const PHOTO_EVENT = "bag-studio-photo";
 export const THUMBNAIL_EVENT = "bag-studio-thumbnail";
 
 function read(key: string) {
@@ -15,6 +16,15 @@ function read(key: string) {
 export function readPhoto(id: string) {
   const value = read(photoKey(id));
   return value?.startsWith("data:image/") ? value : null;
+}
+
+/** Keeps a photo that came from the account. */
+export function storePhoto(id: string, data: string) {
+  try {
+    window.localStorage.setItem(photoKey(id), data);
+    window.dispatchEvent(new CustomEvent(PHOTO_EVENT, { detail: id }));
+    return true;
+  } catch { return false; }
 }
 
 /** Shrinks the photo first: a fabric swatch does not need camera resolution. */
@@ -59,14 +69,18 @@ export function useFabricPhotos(fabrics: BagFabrics): FabricPhotos {
     .join(",");
   useEffect(() => {
     let live = true;
-    for (const id of ids ? ids.split(",") : []) {
+    const load = (id: string) => {
       const source = readPhoto(id);
-      if (!source) continue;
+      if (!source) return;
       const image = new Image();
       image.onload = () => { if (live) setLoaded((old) => (old[id] ? old : { ...old, [id]: image })); };
       image.src = source;
-    }
-    return () => { live = false; };
+    };
+    const wanted = ids ? ids.split(",") : [];
+    wanted.forEach(load);
+    const arrived = (event: Event) => { const id = (event as CustomEvent<string>).detail; if (wanted.includes(id)) load(id); };
+    window.addEventListener(PHOTO_EVENT, arrived);
+    return () => { live = false; window.removeEventListener(PHOTO_EVENT, arrived); };
   }, [ids]);
   return useMemo(() => Object.fromEntries((ids ? ids.split(",") : []).flatMap((id) => (loaded[id] ? [[id, loaded[id]]] : []))), [ids, loaded]);
 }
