@@ -143,7 +143,7 @@
 .patternStitch { fill: none; stroke: var(--teal); stroke-width: 1.8; stroke-dasharray: 8 6; }
 .patternPinch :is(rect, path), .patternStrap path { fill: none; stroke: #b4661a; stroke-width: 1.6; stroke-dasharray: 3 4; }
 .patternDim path { fill: none; stroke: var(--ink); stroke-opacity: 0.5; stroke-width: 1.2; }
-.patternDim text { text-anchor: middle; font-size: 17px; font-weight: 600; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.patternDim text { paint-order: stroke; stroke: rgba(246, 241, 231, 0.88); stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; font-size: 17px; font-weight: 600; fill: var(--ink); font-variant-numeric: tabular-nums; }
 .patternDim .patternNote { font-size: 15px; font-weight: 400; fill: var(--muted); }
 .grip { cursor: grab; outline: none; }
 .grip:active { cursor: grabbing; }
@@ -263,9 +263,9 @@
 .app input[type="color"] { width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
 .app input[type="color"]::-webkit-color-swatch-wrapper { padding: 0.2rem; }
 .app input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
-.patchColors { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.9375rem; font-weight: 500; }
-.patchColors span { flex: 1; }
-.app .patchColors input { width: 2.4rem; height: 2.4rem; }
+.patchColors { display: flex; flex-wrap: wrap; gap: 0.5rem 0.6rem; }
+.patchColors label { display: grid; justify-items: center; gap: 0.1rem; }
+.patchColors small { color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 
 /* Start and shelf */
 .home { display: grid; gap: 3rem; width: min(100% - 2.5rem, 76rem); margin: 0 auto; padding: 2.5rem 0 4rem; }
@@ -318,6 +318,7 @@
 .cutGroup { display: grid; }
 .cutGroup h3 { display: flex; align-items: center; gap: 0.6rem; padding-bottom: 0.5rem; font-size: 1rem; font-weight: 600; border-bottom: 1px solid var(--line); }
 .cutGroup h3 i { width: 1.1rem; height: 1.1rem; border-radius: 0.3rem; box-shadow: inset 0 0 0 1px rgba(30, 27, 22, 0.15); }
+.shopping li i, .cutGroup strong i { display: inline-block; width: 0.95rem; height: 0.95rem; margin-right: 0.5rem; border-radius: 0.28rem; box-shadow: inset 0 0 0 1px rgba(30, 27, 22, 0.15); vertical-align: -0.12em; }
 .cutGroup label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 0.9rem; padding: 0.9rem 0.25rem; border-bottom: 1px solid var(--line); cursor: pointer; }
 .cutGroup label:hover { background: rgba(251, 248, 242, 0.7); }
 .cutGroup input, .sewList input { appearance: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; margin: 0.05rem 0 0; border: 2px solid #8a8172; border-radius: 0.45rem; background: var(--white); cursor: pointer; }
@@ -384,6 +385,8 @@
 .sewJump { display: none; }
 .sewRestart { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; padding: 0 0.75rem; font-size: 0.9375rem; }
 
+.accountInMenu { display: none; }
+
 @media (max-width: 1080px) {
   .name span:not([data-trouble]) { display: none; }
   .shareButton span { display: none; }
@@ -415,6 +418,9 @@
   .choices[data-compact] small { display: none; }
   .choices[data-compact] .choiceArt { width: 2.75rem; }
   .topActions:not([data-view="design"]) .iconButton { display: none; }
+  /* No room beside undo and redo, so the account moves into the one menu. */
+  .topActions[data-view] > .menu + .menu { display: none; }
+  .menu > div .accountInMenu { display: contents; }
   .viewSwitch button { padding: 0 0.75rem; font-size: 0.875rem; }
   .stageHint { display: none; }
   .cameraBar { display: none; }
@@ -427,7 +433,8 @@
   .panelFooter { padding: 0.85rem 1rem; }
   .page { width: min(100% - 2rem, 82rem); padding: 1.5rem 0 6rem; gap: 2rem; }
   .shopping ul { grid-template-columns: 1fr 1fr; }
-  .cutGroup label { grid-template-columns: auto minmax(0, 1fr); }
+  .shopping li i, .cutGroup strong i { display: inline-block; width: 0.95rem; height: 0.95rem; margin-right: 0.5rem; border-radius: 0.28rem; box-shadow: inset 0 0 0 1px rgba(30, 27, 22, 0.15); vertical-align: -0.12em; }
+.cutGroup label { grid-template-columns: auto minmax(0, 1fr); }
   .cutGroup b { grid-column: 2; display: flex; gap: 0.6rem; align-items: baseline; justify-self: start; }
   .home { width: min(100% - 2rem, 76rem); padding: 1.75rem 0 3rem; gap: 2.25rem; }
   .starterGrid, .bagGrid, .dialog .bagGrid { grid-template-columns: 1fr 1fr; gap: 1.25rem 0.9rem; }

@@ -5,6 +5,7 @@ import { clamp, snapMeasurement } from "@/lib/sewing/bag-pattern";
 import type { BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
 import { defaultFabrics } from "@/lib/sewing/fabric-look";
 import { boxyEndNotch } from "@/lib/sewing/boxy-bag";
+import { patchIndex } from "@/lib/sewing/patch-colors";
 import { panelOutline, pathFrom } from "@/lib/sewing/panel-outline";
 import { activeDraft, type DerivedBag } from "./derive";
 import { inches } from "./format";
@@ -129,7 +130,7 @@ export function PatternEditor({ snapshot, derived, onEdit }: { snapshot: BagStud
         <path d={pathFrom(shape.cut, x, y)} fill={fabrics.outer.color} fillOpacity={pieced ? 1 : 0.16} />
         {pieced ? rows.slice(0, -1).flatMap((rowTop, row) => columns.slice(0, -1).map((colLeft, col) => (
           <rect key={`${row}-${col}`} x={x(shape.minX + colLeft)} y={y(rowTop)} width={(columns[col + 1] - colLeft) * scale} height={Math.max(0, rows[row + 1] - rowTop) * scale}
-            fill={fabrics.patches[(row * 2 + col) % fabrics.patches.length]} stroke="#fbf8f2" strokeWidth="1.5" />
+            fill={fabrics.patches[patchIndex(composition.design.mode, row, col, fabrics.patches.length)]} stroke="#fbf8f2" strokeWidth="1.5" />
         ))) : null}
         {composition.contrastJoinY !== null ? (
           <rect x={x(shape.minX)} y={y(composition.contrastJoinY)} width={width * scale} height={(plan.cutHeight - composition.contrastJoinY) * scale} fill={fabrics.contrast.color} fillOpacity={pieced ? 1 : 0.45} />

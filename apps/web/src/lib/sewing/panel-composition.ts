@@ -17,7 +17,9 @@ export type OuterPanelDesign = {
   scope: OuterPanelScope;
   rows: number;
   columns: number;
+  /** Patch width. Also its height, unless `blockHeight` says otherwise. */
   blockSize: number;
+  blockHeight?: number;
   blockSizeBasis: BlockSizeBasis;
   piecingAllowance: number;
   trimMargin: number;
@@ -51,6 +53,8 @@ export type OuterPanelComposition = {
   trimHeight: number;
   blockCutSize: number;
   blockFinishedSize: number;
+  blockCutHeight: number;
+  blockFinishedHeight: number;
   columnSeams: number[];
   rowSeams: number[];
   piecedPanelCount: number;
@@ -163,6 +167,8 @@ export function calculateOuterPanelComposition(
   let sewnHeight = requiredPiecedHeight;
   let blockCutSize = Math.max(0, design.blockSize);
   let blockFinishedSize = Math.max(0, blockCutSize - piecingAllowance * 2);
+  let blockCutHeight = Math.max(0, design.blockHeight ?? design.blockSize);
+  let blockFinishedHeight = Math.max(0, blockCutHeight - piecingAllowance * 2);
   let columnSeams: number[] = [];
   let rowSeams: number[] = [];
 
@@ -243,8 +249,14 @@ export function calculateOuterPanelComposition(
       ? Math.max(0, design.blockSize) + piecingAllowance * 2
       : Math.max(0, design.blockSize);
     blockFinishedSize = Math.max(0, blockCutSize - piecingAllowance * 2);
+    const height = design.blockHeight ?? design.blockSize;
+    blockCutHeight = design.blockSizeBasis === "finished" ? Math.max(0, height) + piecingAllowance * 2 : Math.max(0, height);
+    blockFinishedHeight = Math.max(0, blockCutHeight - piecingAllowance * 2);
+    const square = Math.abs(blockCutSize - blockCutHeight) < 0.001;
+    const cutSize = `${formatInches(blockCutSize)} × ${formatInches(blockCutHeight)}`;
+    const noun = square ? "squares" : "patches";
     sewnWidth = columns * blockCutSize - piecingAllowance * 2 * (columns - 1);
-    sewnHeight = rows * blockCutSize - piecingAllowance * 2 * (rows - 1);
+    sewnHeight = rows * blockCutHeight - piecingAllowance * 2 * (rows - 1);
     const cropLeft = (sewnWidth - targetWidth) / 2;
     const cropTop = (sewnHeight - upperCutHeight) / 2;
     columnSeams = Array.from(
@@ -258,7 +270,7 @@ export function calculateOuterPanelComposition(
       { length: Math.max(0, rows - 1) },
       (_, index) =>
         piecingAllowance +
-        (index + 1) * blockFinishedSize -
+        (index + 1) * blockFinishedHeight -
         cropTop,
     ).filter(
       (seam) =>
@@ -266,21 +278,21 @@ export function calculateOuterPanelComposition(
         seam < (contrastJoinY ?? targetHeight) - 0.001,
     );
 
-    if (blockFinishedSize <= 0) {
+    if (blockFinishedSize <= 0 || blockFinishedHeight <= 0) {
       warnings.push(
         design.blockSizeBasis === "cut"
-          ? `The physical cut square must be larger than twice the piecing allowance—more than ${formatInches(piecingAllowance * 2)} for these seams.`
+          ? `Each patch has to be cut larger than twice the piecing seam, so more than ${formatInches(piecingAllowance * 2)} both ways.`
           : "The finished block size must be greater than zero.",
       );
     }
     if (sewnWidth + 0.001 < requiredPiecedWidth) {
       warnings.push(
-        `The block grid is ${formatInches(requiredPiecedWidth - sewnWidth)} too narrow. Add columns or use larger squares.`,
+        `The block grid is ${formatInches(requiredPiecedWidth - sewnWidth)} too narrow. Add columns or use wider patches.`,
       );
     }
     if (sewnHeight + 0.001 < requiredPiecedHeight) {
       warnings.push(
-        `The block grid is ${formatInches(requiredPiecedHeight - sewnHeight)} too short. Add rows or use larger squares.`,
+        `The block grid is ${formatInches(requiredPiecedHeight - sewnHeight)} too short. Add rows or use taller patches.`,
       );
     }
 
@@ -289,12 +301,12 @@ export function calculateOuterPanelComposition(
       name: "Patchwork square",
       quantity: piecedPanelCount * rows * columns,
       width: blockCutSize,
-      height: blockCutSize,
-      note: `${rows} rows × ${columns} columns per selected face; fully enclosed squares finish ${formatInches(blockFinishedSize)} in the grid. Outside squares may be cropped during center trimming.`,
+      height: blockCutHeight,
+      note: `${rows} rows × ${columns} columns per selected face; fully enclosed ${noun} finish ${formatInches(blockFinishedSize)} × ${formatInches(blockFinishedHeight)} in the grid. Outside ${noun} may be cropped during center trimming.`,
     });
     instructions.push(
-      `Start with ${formatInches(blockCutSize)} × ${formatInches(blockCutSize)} squares. With ${formatInches(piecingAllowance)} seams, each fully enclosed block becomes ${formatInches(blockFinishedSize)} × ${formatInches(blockFinishedSize)} in the sewn grid.`,
-      `Arrange ${rows} labeled rows × ${columns} columns for each selected face. Join squares into rows, then join the rows with ${formatInches(piecingAllowance)} seams.`,
+      `Start with ${cutSize} ${noun}. With ${formatInches(piecingAllowance)} seams, each fully enclosed block becomes ${formatInches(blockFinishedSize)} × ${formatInches(blockFinishedHeight)} in the sewn grid.`,
+      `Arrange ${rows} labeled rows × ${columns} columns for each selected face. Join ${noun} into rows, then join the rows with ${formatInches(piecingAllowance)} seams.`,
     );
   }
 
@@ -369,6 +381,8 @@ export function calculateOuterPanelComposition(
     trimHeight: sewnHeight - upperCutHeight,
     blockCutSize,
     blockFinishedSize,
+    blockCutHeight,
+    blockFinishedHeight,
     columnSeams,
     rowSeams,
     piecedPanelCount,
@@ -380,27 +394,38 @@ export function calculateOuterPanelComposition(
   };
 }
 
-export function minimumSquareForGrid(
-  plan: BagPatternPlan,
-  design: OuterPanelDesign,
-) {
-  const preview = calculateOuterPanelComposition(plan, {
-    ...design,
-    blockSize: Math.max(design.blockSize, 0.125),
-  });
-  const rows = positiveCount(design.rows);
-  const columns = positiveCount(design.columns);
-  const allowance = Math.max(0, design.piecingAllowance);
-  const cutWidth =
-    (preview.requiredPiecedWidth + allowance * 2 * (columns - 1)) /
-    columns;
-  const cutHeight =
-    (preview.requiredPiecedHeight + allowance * 2 * (rows - 1)) /
-    rows;
-  const minimumCut = Math.max(cutWidth, cutHeight);
-  const roundedCut = Math.ceil(minimumCut * 8) / 8;
+/** Held square, as opposed to happening to be as tall as it is wide. */
+export const squarePatches = (design: OuterPanelDesign) => design.blockHeight === undefined;
 
-  return design.blockSizeBasis === "finished"
-    ? Math.max(0, roundedCut - allowance * 2)
-    : roundedCut;
+function gridNeeds(plan: BagPatternPlan, design: OuterPanelDesign) {
+  const { requiredPiecedWidth, requiredPiecedHeight } = calculateOuterPanelComposition(plan, { ...design, blockSize: Math.max(design.blockSize, 0.125) });
+  return { width: requiredPiecedWidth, height: requiredPiecedHeight, seams: Math.max(0, design.piecingAllowance) * 2 };
+}
+
+/** The smallest patch that lets this many rows and columns cover the panel, to the next eighth. */
+export function fitPatchToGrid(plan: BagPatternPlan, design: OuterPanelDesign): Pick<OuterPanelDesign, "blockSize" | "blockHeight"> {
+  const { width, height, seams } = gridNeeds(plan, design);
+  const size = (needed: number, count: number) => Math.ceil(((needed + seams * (count - 1)) / count) * 8 - 0.0001) / 8;
+  const shown = (cut: number) => (design.blockSizeBasis === "finished" ? Math.max(0, cut - seams) : cut);
+  const across = size(width, positiveCount(design.columns)), down = size(height, positiveCount(design.rows));
+  return squarePatches(design)
+    ? { blockSize: shown(Math.max(across, down)), blockHeight: undefined }
+    : { blockSize: shown(across), blockHeight: shown(down) };
+}
+
+/** The rows and columns needed to cover the panel with patches of this size. */
+export function fitGridToPatch(plan: BagPatternPlan, design: OuterPanelDesign): Pick<OuterPanelDesign, "rows" | "columns"> {
+  const { width, height, seams } = gridNeeds(plan, design);
+  const count = (needed: number, shown: number, now: number) => {
+    const finished = design.blockSizeBasis === "finished" ? shown : shown - seams;
+    return finished > 0 ? Math.max(2, positiveCount(Math.ceil((needed - seams) / finished - 0.0001))) : now;
+  };
+  return {
+    columns: count(width, design.blockSize, design.columns),
+    rows: count(height, design.blockHeight ?? design.blockSize, design.rows),
+  };
+}
+
+export function minimumSquareForGrid(plan: BagPatternPlan, design: OuterPanelDesign) {
+  return fitPatchToGrid(plan, { ...design, blockHeight: undefined }).blockSize;
 }

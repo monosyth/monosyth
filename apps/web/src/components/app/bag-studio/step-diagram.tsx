@@ -5,6 +5,7 @@ import { calculatePocketPlan } from "@/lib/sewing/bag-pattern";
 import type { BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
 import type { BagFabrics } from "@/lib/sewing/fabric-look";
 import { boxyEndNotch } from "@/lib/sewing/boxy-bag";
+import { patchIndex } from "@/lib/sewing/patch-colors";
 import { panelOutline, pathFrom } from "@/lib/sewing/panel-outline";
 import type { SewStepKind } from "@/lib/sewing/sewing-guide";
 import { groupColor } from "./cut-view";
@@ -57,7 +58,7 @@ export function StepDiagram({ kind, snapshot, derived, fabrics }: { kind: SewSte
       const solid = composition.design.mode === "solid";
       const cols = [0, ...composition.columnSeams, composition.targetWidth], rows = [0, ...composition.rowSeams, composition.contrastJoinY ?? plan.cutHeight];
       return <><path d={pathFrom(rectangle, p.x, p.y)} {...cloth(outer)} />
-        {solid ? null : rows.slice(0, -1).flatMap((top, row) => cols.slice(0, -1).map((left, col) => <rect key={`${row}-${col}`} x={p.x(shape.minX + left)} y={p.y(top)} width={(cols[col + 1] - left) * p.scale} height={(rows[row + 1] - top) * p.scale} fill={fabrics.patches[(row * 2 + col) % fabrics.patches.length]} stroke="#1e1b16" strokeWidth=".8" />))}
+        {solid ? null : rows.slice(0, -1).flatMap((top, row) => cols.slice(0, -1).map((left, col) => <rect key={`${row}-${col}`} x={p.x(shape.minX + left)} y={p.y(top)} width={(cols[col + 1] - left) * p.scale} height={(rows[row + 1] - top) * p.scale} fill={fabrics.patches[patchIndex(composition.design.mode, row, col, fabrics.patches.length)]} stroke="#1e1b16" strokeWidth=".8" />))}
         {composition.contrastJoinY !== null ? <><rect x={p.x(shape.minX)} y={p.y(composition.contrastJoinY)} width={composition.targetWidth * p.scale} height={(plan.cutHeight - composition.contrastJoinY) * p.scale} fill={fabrics.contrast.color} stroke="#1e1b16" /><path d={`M ${p.x(shape.minX)} ${p.y(composition.contrastJoinY) + 5} H ${p.x(shape.maxX)}`} {...stitch} /></> : null}</>;
     },
     "corners-cut": () => {

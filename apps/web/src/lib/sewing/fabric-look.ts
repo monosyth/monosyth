@@ -1,3 +1,5 @@
+import { MAX_PATCH_COLORS } from "./patch-colors";
+
 /** How a fabric looks in the preview. Never feeds the cutting math. */
 export type FabricPrint = "solid" | "linen" | "stripe" | "gingham" | "dots" | "floral" | "photo";
 
@@ -67,7 +69,7 @@ function normalizeLook(value: unknown, fallback: FabricLook): FabricLook {
 export function normalizeFabrics(value: unknown, fallback: BagFabrics = defaultFabrics): BagFabrics {
   const input = isRecord(value) ? value : {};
   const patches = Array.isArray(input.patches)
-    ? input.patches.map((color) => hex(color, "")).filter(Boolean).slice(0, 8)
+    ? input.patches.map((color) => hex(color, "")).filter(Boolean).slice(0, MAX_PATCH_COLORS)
     : [];
   return {
     outer: normalizeLook(input.outer, fallback.outer),

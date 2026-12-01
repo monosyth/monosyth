@@ -1,5 +1,7 @@
 import { clamp, snapMeasurement, type BagBoxyZipper, type BagPatternDraft } from "@/lib/sewing/bag-pattern";
 import { boxyZipperOf, type BagBoxyBoxingMethod, type BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
+import { fitGridToPatch } from "@/lib/sewing/panel-composition";
+import { outerDesignForBody } from "./cut-pieces";
 import { activeDraft, planFor, rulerGrid } from "./derive";
 
 export type SizeKey = "width" | "height" | "depth";
@@ -11,9 +13,16 @@ export const sizeLimits: Record<BagStudioSnapshot["bodyRecipe"], Record<SizeKey,
 };
 
 export function withDraft(snapshot: BagStudioSnapshot, draft: BagPatternDraft): BagStudioSnapshot {
-  return snapshot.bodyRecipe === "four-corner-boxy"
+  const next = snapshot.bodyRecipe === "four-corner-boxy"
     ? { ...snapshot, boxyDraft: { ...draft, topTakeUp: 0, leftTopInset: 0, rightTopInset: 0 } }
     : { ...snapshot, draft };
+  return coverWithPatches(next);
+}
+
+/** A bag that changes size keeps its patch size, and takes as many patches as it now needs. */
+export function coverWithPatches(snapshot: BagStudioSnapshot): BagStudioSnapshot {
+  if (snapshot.outerDesign.mode !== "block-grid") return snapshot;
+  return { ...snapshot, outerDesign: { ...snapshot.outerDesign, ...fitGridToPatch(planFor(snapshot), outerDesignForBody(snapshot)) } };
 }
 
 /** Ranges the size controls can reach from here without making an unsewable panel. */
@@ -97,7 +106,7 @@ export function setTaper(snapshot: BagStudioSnapshot, side: "left" | "right", va
 export function setBoxyMethod(snapshot: BagStudioSnapshot, boxyBoxingMethod: BagBoxyBoxingMethod, boxyZipper: BagBoxyZipper): BagStudioSnapshot {
   const { finishedBaseWidth: width, finishedHeight: height, finishedDepth: depth } = planFor(snapshot);
   const next = { ...snapshot, boxyBoxingMethod, boxyZipper };
-  return snapshot.basis === "cut" ? next : setFinished(next, { width, height, depth });
+  return snapshot.basis === "cut" ? coverWithPatches(next) : setFinished(next, { width, height, depth });
 }
 
 /** Rounds the three cut sizes to the ruler; the finished size shifts a hair. */

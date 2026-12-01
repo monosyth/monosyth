@@ -73,7 +73,7 @@ export type BagStudioSnapshot = {
 
 export type BagBodySnapshot = Pick<BagStudioSnapshot,
   "bodyRecipe" | "closure" | "closureOptions" | "outerDesign" | "structureFeel" | "pocketStyle" |
-  "pullTabs" | "boxyHandleStyle" | "boxyBoxingMethod" | "boxyZipper" | "handlesEnabled">;
+  "pullTabs" | "boxyHandleStyle" | "boxyBoxingMethod" | "boxyZipper" | "handlesEnabled" | "fabrics">;
 
 /** Checked-off cut pieces and sewing steps. Kept outside undo history. */
 export type BagProgress = { cut: string[]; sewn: string[] };
@@ -364,6 +364,7 @@ export function normalizeBagStudioSnapshot(
         outerDesign.blockSize,
         fallback.outerDesign.blockSize,
       ),
+      ...(typeof outerDesign.blockHeight === "number" && Number.isFinite(outerDesign.blockHeight) ? { blockHeight: outerDesign.blockHeight } : {}),
       blockSizeBasis: enumValue(
         outerDesign.blockSizeBasis,
         blockSizeBases,

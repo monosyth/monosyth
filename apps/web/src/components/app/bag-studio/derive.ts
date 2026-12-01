@@ -14,6 +14,9 @@ import { inches } from "./format";
 import type { CutGroup, CutPiece } from "./types";
 
 export type FabricNeed = {
+  id: string;
+  /** Set when this is one of the patch colors, counting from 0. */
+  patch?: number;
   group: Exclude<CutGroup, "strap">;
   label: string;
   pieces: CutPiece[];
@@ -24,7 +27,7 @@ export type FabricNeed = {
   problem: string | null;
 };
 
-export type ShoppingItem = { id: string; label: string; amount: string; detail: string };
+export type ShoppingItem = { id: string; patch?: number; label: string; amount: string; detail: string };
 
 export type DerivedBag = {
   plan: BagPatternPlan;
@@ -190,8 +193,12 @@ export function fabricNeeds(snapshot: BagStudioSnapshot, derived: DerivedBag): F
   const fabricWidth = activeDraft(snapshot).fabricWidth;
   const groups = ["outer", "patchwork", "contrast", "lining", "interfacing"] as const;
 
-  return groups.flatMap((group): FabricNeed[] => {
-    const pieces = derived.pieces.filter((piece) => piece.group === group);
+  // Each patch color is its own fabric to buy and lay out.
+  const colors = [...new Set(derived.pieces.flatMap((piece) => (piece.patch === undefined ? [] : [piece.patch])))];
+  const wanted: { group: (typeof groups)[number]; patch?: number }[] = groups.flatMap((group): { group: (typeof groups)[number]; patch?: number }[] => (group === "patchwork" ? colors.map((patch) => ({ group, patch })) : [{ group }]));
+
+  return wanted.flatMap(({ group, patch }): FabricNeed[] => {
+    const pieces = derived.pieces.filter((piece) => piece.group === group && piece.patch === patch);
     if (!pieces.length) return [];
     const layoutPieces: LayoutPiece[] = pieces.map((piece) => ({
       id: piece.id, name: piece.name, quantity: piece.quantity, width: piece.width, height: piece.height,
@@ -210,7 +217,7 @@ export function fabricNeeds(snapshot: BagStudioSnapshot, derived: DerivedBag): F
       : bolt
       ? bolt.placed.length ? yards(bolt.buyYards) : "Does not fit"
       : sheets && sheets.sheets.length ? `${sheets.sheets.length} fat quarter${sheets.sheets.length === 1 ? "" : "s"}` : "Does not fit";
-    return [{ group, label: groupLabels[group], pieces, bolt, sheets, width, amount, problem }];
+    return [{ id: patch === undefined ? group : `${group}-${patch + 1}`, group, ...(patch === undefined ? {} : { patch }), label: patch === undefined ? groupLabels[group] : `Patch color ${patch + 1}`, pieces, bolt, sheets, width, amount, problem }];
   });
 }
 
@@ -233,7 +240,8 @@ export function zipperFor(snapshot: BagStudioSnapshot, plan: BagPatternPlan): { 
 
 export function shoppingList(snapshot: BagStudioSnapshot, derived: DerivedBag, needs: FabricNeed[]): ShoppingItem[] {
   const items: ShoppingItem[] = needs.map((need) => ({
-    id: need.group,
+    id: need.id,
+    ...(need.patch === undefined ? {} : { patch: need.patch }),
     label: need.group === "interfacing" ? need.pieces[0].name : need.label,
     amount: need.amount,
     detail: need.bolt

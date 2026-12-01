@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { formatInches } from "../src/lib/sewing/bag-pattern";
 import { bagHasHandles, boxyZipperOf, decodeBagStudioShare, encodeBagStudioShare, normalizeBagStudioSnapshot, parseBagStudioState, type BagStudioSnapshot } from "../src/lib/sewing/bag-studio-storage";
+import { MAX_PATCH_COLORS, MIN_PATCH_COLORS, patchIndex, resizePatches } from "../src/lib/sewing/patch-colors";
+import { calculateOuterPanelComposition, fitGridToPatch, fitPatchToGrid } from "../src/lib/sewing/panel-composition";
 import { defaultStudioSnapshot, starters } from "../src/components/app/bag-studio/constants";
 import { deriveBag, fabricNeeds, planFor, planText, shoppingList, yards } from "../src/components/app/bag-studio/derive";
 import { fieldInches, parseInches, pretty } from "../src/components/app/bag-studio/format";
@@ -88,6 +90,80 @@ for (const start of [defaultStudioSnapshot, dopp, { ...setBoxyMethod(dopp, "four
   const stored = normalizeBagStudioSnapshot({ ...dopp, boxyZipper: "halfway", boxyBoxingMethod: "four-corner-cut" }, defaultStudioSnapshot);
   yes(stored.boxyZipper === "halfway", "the choice is saved");
   yes(!("boxyZipper" in normalizeBagStudioSnapshot({ ...dopp, boxyZipper: "sideways" }, defaultStudioSnapshot)), "a broken choice is dropped");
+}
+
+// Patch colors: any number from 2 to 12, all of them used, none touching its twin, and every piece counted.
+{
+  const patchwork = starters.find((item) => item.id === "patchwork")!.snapshot;
+  for (let count = MIN_PATCH_COLORS; count <= MAX_PATCH_COLORS; count += 1) {
+    const patches = resizePatches(patchwork.fabrics!.patches, count);
+    yes(patches.length === count && new Set(patches).size === count, `${count} different colors`);
+    yes(normalizeBagStudioSnapshot({ ...patchwork, fabrics: { ...patchwork.fabrics!, patches } }, defaultStudioSnapshot).fabrics!.patches.length === count, `${count} colors are saved`);
+    for (const mode of ["block-grid", "vertical-strips", "horizontal-strips"] as const) for (const scope of ["both", "front"] as const) {
+      const rows = 12, columns = 12;
+      const at = (row: number, column: number) => patchIndex(mode, row, column, count);
+      const used = new Set<number>();
+      for (let row = 0; row < rows; row += 1) for (let column = 0; column < columns; column += 1) {
+        used.add(at(row, column));
+        if (mode !== "horizontal-strips" && column) yes(at(row, column) !== at(row, column - 1), `${mode} ${count}: neighbors across differ`);
+        if (mode !== "vertical-strips" && row) yes(at(row, column) !== at(row - 1, column), `${mode} ${count}: neighbors down differ`);
+      }
+      yes(used.size === count, `${mode} uses all ${count} colors`);
+      const bag = { ...patchwork, fabrics: { ...patchwork.fabrics!, patches }, outerDesign: { ...patchwork.outerDesign, mode, scope, rows, columns } };
+      const derived = deriveBag(bag), cut = derived.pieces.filter((piece) => piece.group === "patchwork");
+      const total = cut.reduce((sum, piece) => sum + piece.quantity, 0);
+      const expected = derived.composition.cutPieces.filter((piece) => /square|strip/i.test(piece.name)).reduce((sum, piece) => sum + piece.quantity, 0);
+      yes(total === expected, `${mode} ${scope} ${count}: ${total} of ${expected} pieces listed`);
+      yes(new Set(cut.map((piece) => piece.id)).size === cut.length, `${mode} ${count}: unique ids`);
+      const needs = fabricNeeds(bag, derived).filter((need) => need.group === "patchwork");
+      yes(needs.length === count && new Set(needs.map((need) => need.id)).size === count, `${mode} ${count}: one fabric to buy for each color`);
+      yes(needs.reduce((sum, need) => sum + (need.bolt?.placed.length ?? 0), 0) === total, `${mode} ${count}: every piece is laid out`);
+    }
+  }
+  const four = { ...patchwork, fabrics: { ...patchwork.fabrics!, patches: resizePatches(patchwork.fabrics!.patches, 4) } };
+  yes(deriveBag(four).pieces.filter((piece) => piece.group === "patchwork").map((piece) => `${piece.name} ${piece.quantity}`).join() === "Color 1 square 10,Color 2 square 10,Color 3 square 10,Color 4 square 10", "four colors split a 4 × 5 patchwork tote into 10 squares each");
+  assert.deepEqual(resizePatches(["#111111", "#222222", "#333333"], 2), ["#111111", "#222222"]); checks += 1;
+  yes(resizePatches(["#111111", "#222222"], 4).slice(0, 2).join() === "#111111,#222222", "adding keeps the colors there are");
+}
+
+// Patches of any width and height: the grid covers the panel, and the pieces, steps and notes agree.
+{
+  const patchwork = starters.find((item) => item.id === "patchwork")!.snapshot;
+  for (const start of [patchwork, { ...dopp, outerDesign: patchwork.outerDesign }]) for (const basis of ["cut", "finished"] as const) for (const [w, h] of [[2.5, 4.5], [5, 2], [3, 3], [2, 8], [10, 2.5], [1.5, 1.75]]) {
+    const plan = planFor(start);
+    const design = { ...start.outerDesign, mode: "block-grid" as const, blockSizeBasis: basis, blockSize: w, blockHeight: h };
+    const grid = fitGridToPatch(plan, design);
+    const bag = { ...start, outerDesign: { ...design, ...grid } }, derived = deriveBag(bag), { composition } = derived;
+    const label = `${basis} ${w} × ${h}`;
+    const fitted = grid.rows < 24 && grid.columns < 24;
+    if (fitted) yes(composition.valid, `${label} covers the panel: ${composition.warnings.join(" ")}`);
+    if (fitted && grid.columns > 2) yes(!calculateOuterPanelComposition(plan, { ...design, ...grid, columns: grid.columns - 1 }).valid, `${label} uses no more columns than it needs`);
+    if (fitted && grid.rows > 2) yes(!calculateOuterPanelComposition(plan, { ...design, ...grid, rows: grid.rows - 1 }).valid, `${label} uses no more rows than it needs`);
+    near(composition.blockCutSize - composition.blockFinishedSize, 0.5, `${label} width loses two seams`);
+    near(composition.blockCutHeight - composition.blockFinishedHeight, 0.5, `${label} height loses two seams`);
+    near(basis === "cut" ? composition.blockCutSize : composition.blockFinishedSize, w, `${label} width means what it says`);
+    near(basis === "cut" ? composition.blockCutHeight : composition.blockFinishedHeight, h, `${label} height means what it says`);
+    const cut = derived.pieces.filter((piece) => piece.group === "patchwork");
+    yes(cut.every((piece) => piece.width === composition.blockCutSize && piece.height === composition.blockCutHeight), `${label} cuts that size`);
+    yes(cut.every((piece) => piece.name.endsWith(w === h ? "square" : "patch") && piece.canRotate === (w === h)), `${label} keeps its direction on the fabric`);
+    const text = derived.steps.flatMap((step) => step.body).join(" ");
+    yes(text.includes(w === h ? "squares into" : "patches into") && !text.includes("NaN"), `${label} reads correctly in the steps`);
+    const fit = { ...bag.outerDesign, ...fitPatchToGrid(plan, bag.outerDesign) };
+    yes(calculateOuterPanelComposition(plan, fit).valid, `${label} can be sized to fit its grid`);
+    yes(fit.blockHeight !== undefined, `${label} keeps its own height`);
+    const held = fitPatchToGrid(plan, { ...bag.outerDesign, blockHeight: undefined });
+    yes("blockHeight" in held && held.blockHeight === undefined, `${label} held square stays square`);
+    const saved = normalizeBagStudioSnapshot(JSON.parse(JSON.stringify(bag)), defaultStudioSnapshot);
+    yes(saved.outerDesign.blockHeight === h, `${label} is saved`);
+  }
+  yes(!("blockHeight" in normalizeBagStudioSnapshot({ ...patchwork, outerDesign: { ...patchwork.outerDesign, blockHeight: "tall" } }, defaultStudioSnapshot).outerDesign), "a broken height is dropped");
+  for (const change of [{ width: 22 }, { height: 20 }, { depth: 9 }, { width: 6, height: 6 }]) {
+    const bigger = setFinished({ ...patchwork, outerDesign: { ...patchwork.outerDesign, blockSize: 3, blockHeight: 4.5 } }, change);
+    yes(deriveBag(bigger).composition.valid && bigger.outerDesign.blockSize === 3 && bigger.outerDesign.blockHeight === 4.5, "resizing the bag keeps the patch size and still covers it");
+  }
+  yes(deriveBag(setSeamAllowance(patchwork, 0.5)).composition.valid, "a wider seam is still covered");
+  const old = calculateOuterPanelComposition(planFor(patchwork), patchwork.outerDesign);
+  yes(old.blockCutSize === old.blockCutHeight && old.valid, "older patchwork stays square");
 }
 
 near(setTaper(defaultStudioSnapshot, "left", 1).draft.rightTopInset, 1, "mirrored taper moves both sides");

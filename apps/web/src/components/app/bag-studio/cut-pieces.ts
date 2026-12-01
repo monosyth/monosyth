@@ -1,6 +1,8 @@
 import { calculateInterfacingPlan, calculatePocketPlan, type BagPatternPlan } from "@/lib/sewing/bag-pattern";
 import { boxyEndNotch, calculateBoxyBagKit } from "@/lib/sewing/boxy-bag";
 import type { OuterPanelComposition, OuterPanelDesign } from "@/lib/sewing/panel-composition";
+import { defaultFabrics } from "@/lib/sewing/fabric-look";
+import { patchPieces } from "@/lib/sewing/patch-colors";
 import { calculateRecessedZipperKit, recessedPanelFinishedLength } from "@/lib/sewing/recessed-zipper";
 import { zipperGussetStripLength } from "@/lib/sewing/zipper-gusset";
 import { standingTopRimWidth, type ToteHandlePlan } from "@/lib/sewing/tote-handle";
@@ -55,16 +57,27 @@ export function getCutPieces(
         ? `Cut a notch ${inches(boxyEndNotch(plan).depth)} deep and ${inches(boxyEndNotch(plan).height)} tall from the middle of both short edges.`
         : `Cut a ${corners} square from all four corners.`;
 
+  const colors = (snapshot.fabrics ?? defaultFabrics).patches.length;
+  for (const piece of patchPieces(composition, colors)) {
+    add({
+      group: "patchwork", patch: piece.patch, name: `Color ${piece.patch + 1} ${piece.kind}`,
+      quantity: piece.quantity, width: piece.width, height: piece.height, canRotate: piece.kind === "square",
+      note: piece.kind === "square" || piece.kind === "patch"
+        ? `Sews down to ${inches(composition.blockFinishedSize)} × ${inches(composition.blockFinishedHeight)} inside the grid.${piece.kind === "patch" ? " Width first, then height." : ""}`
+        : piece.kind === "edge strip" ? "Outside strip. Seam and trim margin included." : "Seams included on both long edges.",
+    });
+  }
+
   for (const piece of composition.cutPieces) {
     const solid = piece.name === "Solid upper outer panel" || !pieced;
+    if (!solid && piece.material !== "contrast") continue;
     add({
-      group: piece.material === "contrast" ? "contrast" : solid ? "outer" : "patchwork",
+      group: piece.material === "contrast" ? "contrast" : "outer",
       name: piece.name === "Main body panel" ? "Outer panel" : piece.name,
       quantity: piece.quantity,
       width: piece.width,
       height: piece.height,
       note: piece.name === "Main body panel" ? cornerNote : piece.note,
-      canRotate: !solid && composition.design.mode === "block-grid",
     });
   }
 

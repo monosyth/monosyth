@@ -107,6 +107,8 @@ export function useSync({ owner, client, flush, version, onAccess, onDenied, onC
     let deviceFull = false;
     const device: SyncDevice = {
       load: () => {
+        // Signing out may have cleared this device while a reply was on its way.
+        if (!live.current) throw new Error("This studio has closed.");
         if (!callbacks.current.flush()) { deviceFull = true; throw new Error("This device is out of room."); }
         return { bags: bagsHere(owner), meta: readMeta(owner) };
       },

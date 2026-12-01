@@ -205,13 +205,15 @@ function Editor({ studio, session, onNotice, onRemove }: { studio: Studio; sessi
         <div className={styles.topActions} data-view={view}>
           <button type="button" className={styles.iconButton} aria-label="Undo" title="Undo" disabled={!studio.canUndo} onClick={undo}><Icon name="undo" /></button>
           <button type="button" className={styles.iconButton} aria-label="Redo" title="Redo" disabled={!studio.canRedo} onClick={redo}><Icon name="redo" /></button>
-          <Menu open={menu} onOpen={setMenu} label="Print and share" trigger={<button type="button" className={styles.shareButton}><span>Print and share</span><Icon name="more" /></button>}>
+          <Menu open={menu} onOpen={setMenu} label="Print and share" trigger={<button type="button" className={styles.shareButton} aria-label="Print and share menu"><span>Print and share</span><Icon name="more" /></button>}>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); setPrinting(true); }}><Icon name="print" />Print</button>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); void share(); }}><Icon name="link" />Copy share link</button>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); void copy(planText(current.name, snapshot, derived, fabricNeeds(snapshot, derived)), "Plan copied"); }}><Icon name="copy" />Copy plan as text</button>
             <button type="button" role="menuitem" disabled={!derived.ready} onClick={() => { setMenu(false); download(); }}><Icon name="download" />Download SVG</button>
             <button type="button" role="menuitem" disabled={!current.id || studio.full} onClick={() => { setMenu(false); if (current.id) { studio.duplicate(current.id); onNotice("Now editing a copy"); } }}><Icon name="plus" />Make a copy</button>
+            <div className={styles.accountInMenu}><AccountItems session={session} close={() => setMenu(false)} /></div>
           </Menu>
+          <AccountMenu session={session} />
         </div>
       </header>
 
@@ -259,17 +261,26 @@ function AccountMenu({ session }: { session: Session }) {
   const [open, setOpen] = useState(false);
   return (
     <Menu open={open} onOpen={setOpen} label="Account" trigger={<button type="button" className={styles.avatar} aria-label="Account"><span>{session.email.slice(0, 1).toUpperCase() || "•"}</span></button>}>
-      <p>{session.email}<small>{saveText[session.sync]}</small></p>
-      {session.access.owner ? <button type="button" role="menuitem" onClick={() => { setOpen(false); session.showPeople(); }}><Icon name="plus" />People</button> : null}
-      {session.access.admin ? <Link role="menuitem" href="/app"><Icon name="back" />Your studio</Link> : null}
-      {session.signOut ? <button type="button" role="menuitem" onClick={() => { setOpen(false); session.leave(); }}><Icon name="next" />Sign out</button> : null}
+      <AccountItems session={session} close={() => setOpen(false)} />
     </Menu>
+  );
+}
+
+function AccountItems({ session, close }: { session: Session; close: () => void }) {
+  return (
+    <>
+      <p>{session.email}<small>{saveText[session.sync]}</small></p>
+      {session.access.owner ? <button type="button" role="menuitem" onClick={() => { close(); session.showPeople(); }}><Icon name="plus" />People</button> : null}
+      {session.access.admin ? <Link role="menuitem" href="/app"><Icon name="back" />Your studio</Link> : null}
+      {session.signOut ? <button type="button" role="menuitem" onClick={() => { close(); session.leave(); }}><Icon name="next" />Sign out</button> : null}
+    </>
   );
 }
 
 function Menu({ open, onOpen, label, trigger, children }: { open: boolean; onOpen: (open: boolean) => void; label: string; trigger: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  const items = () => [...(root.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)") ?? [])];
+  // Hidden ones belong to another screen size.
+  const items = () => [...(root.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)") ?? [])].filter((item) => item.offsetParent !== null);
   useEffect(() => {
     if (!open) return;
     root.current?.querySelector<HTMLElement>("[role=menuitem]:not(:disabled)")?.focus();
@@ -391,7 +402,7 @@ function PrintSheet({ studio }: { studio: Studio }) {
       <h2>What to cut</h2>
       <table><tbody>{derived.pieces.map((piece) => <tr key={piece.id}><td>☐</td><th>{piece.name}<small>{piece.group === "strap" ? "webbing" : piece.group}</small></th><td>Cut {piece.quantity}</td><td>{inches(piece.width)} × {inches(piece.height)}</td><td>{piece.note}</td></tr>)}</tbody></table>
       <h2>How it lays out</h2>
-      <div className={styles.printLayouts}>{needs.map((need) => <Layout key={need.group} need={need} widest={Math.max(...needs.map((item) => item.bolt?.usableWidth ?? 0))} color={groupColor(need.group, fabrics)} />)}</div>
+      <div className={styles.printLayouts}>{needs.map((need) => <Layout key={need.id} need={need} widest={Math.max(...needs.map((item) => item.bolt?.usableWidth ?? 0))} color={groupColor(need.group, fabrics, need.patch)} />)}</div>
       <h2>How to sew it</h2>
       <ol>{derived.steps.map((step) => (
         <li key={step.id}><strong>{pretty(step.title)}</strong>{step.warning ? <em>{pretty(step.warning)}</em> : null}{step.body.map((line) => <span key={line}>{pretty(line)}</span>)}{step.checkpoint ? <i>Check: {pretty(step.checkpoint)}</i> : null}</li>

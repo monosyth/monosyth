@@ -11,6 +11,8 @@ export type CutPiece = {
   id: string;
   group: CutGroup;
   name: string;
+  /** Which patch color it is cut from, counting from 0. */
+  patch?: number;
   quantity: number;
   width: number;
   height: number;

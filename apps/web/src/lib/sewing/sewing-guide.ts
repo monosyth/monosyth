@@ -110,7 +110,7 @@ function buildPieceStep(composition: OuterPanelComposition): SewStep {
     );
   } else if (design.mode === "block-grid") {
     body.push(
-      `Join ${fmt(composition.blockCutSize)} squares into ${design.rows} rows of ${design.columns} with ${allowance} seams for ${scopeText(design.scope)}, then sew the rows together.`,
+      `Join ${Math.abs(composition.blockCutSize - composition.blockCutHeight) < 0.001 ? `${fmt(composition.blockCutSize)} squares` : `${dims(composition.blockCutSize, composition.blockCutHeight)} patches`} into ${design.rows} rows of ${design.columns} with ${allowance} seams for ${scopeText(design.scope)}, then sew the rows together.`,
     );
     body.push(
       `Press the grid flat and center-trim each slab to ${dims(composition.targetWidth, composition.upperCutHeight)}.`,

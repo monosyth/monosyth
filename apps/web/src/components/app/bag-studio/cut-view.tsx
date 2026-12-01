@@ -19,11 +19,11 @@ const groupNames: Record<CutGroup, string> = {
 };
 
 /** Cloth color for a group. Prints use whichever of their two colors reads more strongly. */
-export function groupColor(group: CutGroup, fabrics: BagFabrics) {
+export function groupColor(group: CutGroup, fabrics: BagFabrics, patch = 0) {
   const look = group === "lining" ? fabrics.lining : group === "contrast" ? fabrics.contrast : fabrics.outer;
   if (group === "interfacing") return "#b9b2a4";
   if (group === "strap") return fabrics.straps;
-  if (group === "patchwork") return fabrics.patches[0];
+  if (group === "patchwork") return fabrics.patches[patch % fabrics.patches.length];
   const light = (hex: string) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11; };
   return look.print !== "solid" && look.print !== "linen" && look.print !== "photo" && light(look.color) > 205 ? look.accent : look.color;
 }
@@ -49,7 +49,7 @@ export function CutView({ snapshot, derived, progress, onEdit, onToggle, onClear
         <ul>
           {shopping.map((item) => (
             <li key={item.id}>
-              <span>{item.label}</span>
+              <span>{item.patch === undefined ? null : <i style={{ background: groupColor("patchwork", fabrics, item.patch) }} />}{item.label}</span>
               <strong>{item.amount}</strong>
               <small>{item.detail}</small>
             </li>
@@ -69,12 +69,12 @@ export function CutView({ snapshot, derived, progress, onEdit, onToggle, onClear
             if (!pieces.length) return null;
             return (
               <div key={group} className={styles.cutGroup}>
-                <h3><i style={{ background: groupColor(group, fabrics) }} />{groupNames[group]}</h3>
+                <h3>{group === "patchwork" ? null : <i style={{ background: groupColor(group, fabrics) }} />}{groupNames[group]}</h3>
                 {pieces.map((piece) => (
                   <label key={piece.id} data-done={progress.cut.includes(piece.id) || undefined}>
                     <input type="checkbox" checked={progress.cut.includes(piece.id)} onChange={() => onToggle(piece.id)} />
                     <span>
-                      <strong>{piece.name}</strong>
+                      <strong>{piece.patch === undefined ? null : <i style={{ background: groupColor("patchwork", fabrics, piece.patch) }} />}{piece.name}</strong>
                       <small>{piece.note}</small>
                     </span>
                     <b><em>Cut {piece.quantity}</em>{inches(piece.width)} × {inches(piece.height)}</b>
@@ -102,7 +102,7 @@ export function CutView({ snapshot, derived, progress, onEdit, onToggle, onClear
             )}
             <Toggle label="Pieces can turn sideways" detail="Off keeps every print upright" checked={settings.allowFatQuarterRotation} onChange={(allowFatQuarterRotation) => setFabric({ allowFatQuarterRotation })} />
           </div>
-          {needs.map((need) => <Layout key={need.group} need={need} widest={Math.max(...needs.map((item) => item.bolt?.usableWidth ?? 0))} color={groupColor(need.group, fabrics)} />)}
+          {needs.map((need) => <Layout key={need.id} need={need} widest={Math.max(...needs.map((item) => item.bolt?.usableWidth ?? 0))} color={groupColor(need.group, fabrics, need.patch)} />)}
           <p className={styles.fine}>Amounts include 1″ for squaring up and round up to the next eighth of a yard. Add more for shrinkage, or to match a large print.</p>
         </section>
       </div>

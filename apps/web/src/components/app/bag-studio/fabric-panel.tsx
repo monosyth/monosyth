@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { swatchDataUrl, type FabricPhotos } from "@/components/app/bag-preview/fabric-materials";
 import type { BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
 import { defaultFabrics, fabricPalettes, printChoices, type BagFabrics, type FabricLook, type FabricRole } from "@/lib/sewing/fabric-look";
-import { calculateOuterPanelComposition, minimumSquareForGrid, type OuterPanelDesign } from "@/lib/sewing/panel-composition";
+import { calculateOuterPanelComposition, fitPatchToGrid, squarePatches, type OuterPanelDesign } from "@/lib/sewing/panel-composition";
+import { MAX_PATCH_COLORS, MIN_PATCH_COLORS, patchIndex, resizePatches } from "@/lib/sewing/patch-colors";
 import { CountField, InchField, More, Section, Segmented, Toggle } from "./controls";
 import { outerDesignForBody } from "./cut-pieces";
 import { planFor, type DerivedBag } from "./derive";
 import { inches } from "./format";
+import { coverWithPatches } from "./sizing";
 import { savePhoto, useFabricPhotos } from "./local-images";
 import styles from "./studio.module.css";
 
@@ -22,6 +24,9 @@ function Swatch({ look, photos, size = 96, span = 3 }: { look: FabricLook; photo
   }, [look, photos, size, span]);
   return <span ref={box} className={styles.swatch} style={{ backgroundColor: look.color }} aria-hidden="true" />;
 }
+
+/** A color story recolors the bag but leaves the number of patch colors alone. */
+const storyFor = (story: BagFabrics, now: BagFabrics): BagFabrics => ({ ...story, patches: resizePatches(story.patches, now.patches.length) });
 
 const noPhotos: FabricPhotos = {};
 const roleNames: Record<FabricRole, string> = { outer: "Outer", lining: "Lining", contrast: "Contrast" };
@@ -47,14 +52,18 @@ export function FabricPanel({ snapshot, derived, onEdit }: { snapshot: BagStudio
   }, key);
   const setDesign = (change: Partial<OuterPanelDesign>, key?: string) => onEdit((old) => ({ ...old, outerDesign: { ...old.outerDesign, ...change } }), key);
 
+  const square = squarePatches(design);
+  const size = (width: number, height: number) => (Math.abs(width - height) < 0.001 ? inches(width) : `${inches(width)} × ${inches(height)}`);
+  /** Choosing a patch size works out how many it takes to cover the panel. */
+  const resizePatch = (change: Partial<OuterPanelDesign>, key?: string) => onEdit((old) => {
+    return coverWithPatches({ ...old, outerDesign: { ...old.outerDesign, ...change } });
+  }, key);
+
   /** Turning on patchwork should give a grid that already covers the panel. */
   const chooseMode = (mode: OuterPanelDesign["mode"]) => onEdit((old) => {
     const next = { ...old.outerDesign, mode };
     const check = calculateOuterPanelComposition(planFor(old), outerDesignForBody({ ...old, outerDesign: next }));
-    if (mode === "block-grid" && !check.valid) {
-      next.blockSize = Math.ceil(minimumSquareForGrid(planFor(old), next) * 2) / 2;
-    }
-    return { ...old, outerDesign: next };
+    return check.valid ? { ...old, outerDesign: next } : coverWithPatches({ ...old, outerDesign: next });
   });
 
   async function addPhoto(file: File | undefined) {
@@ -73,7 +82,7 @@ export function FabricPanel({ snapshot, derived, onEdit }: { snapshot: BagStudio
       <Section title="Color story">
         <div className={styles.palettes}>
           {fabricPalettes.map((item) => (
-            <button type="button" key={item.id} aria-pressed={JSON.stringify(item.fabrics) === JSON.stringify(fabrics)} onClick={() => onEdit((old) => ({ ...old, fabrics: item.fabrics }))}>
+            <button type="button" key={item.id} aria-pressed={JSON.stringify(storyFor(item.fabrics, fabrics)) === JSON.stringify(fabrics)} onClick={() => onEdit((old) => ({ ...old, fabrics: storyFor(item.fabrics, old.fabrics ?? defaultFabrics) }))}>
               <span><Swatch look={item.fabrics.outer} photos={noPhotos} size={72} span={2.6} /><Swatch look={item.fabrics.lining} photos={noPhotos} size={48} span={1.8} /></span>
               {item.name}
             </button>
@@ -125,40 +134,49 @@ export function FabricPanel({ snapshot, derived, onEdit }: { snapshot: BagStudio
         </div>
         {pieced ? (
           <>
-            <div className={styles.fieldPair}>
-              {design.mode !== "vertical-strips" ? <CountField label="Rows" value={design.rows} onChange={(rows) => setDesign({ rows }, "rows")} /> : null}
-              {design.mode !== "horizontal-strips" ? <CountField label="Columns" value={design.columns} onChange={(columns) => setDesign({ columns }, "columns")} /> : null}
-            </div>
             {design.mode === "block-grid" ? (
               <>
-                <InchField label={design.blockSizeBasis === "cut" ? "Square, as cut" : "Square, after sewing"} value={design.blockSize} min={0.5} max={20} step={0.25} onChange={(blockSize) => setDesign({ blockSize }, "block")} />
+                <InchField slider label="Patch width" hint={design.blockSizeBasis === "cut" ? "as cut" : "after sewing"} value={design.blockSize} min={1} max={Math.max(12, Math.ceil(design.blockSize))} step={0.25}
+                  onChange={(value) => resizePatch(square ? { blockSize: value, blockHeight: undefined } : { blockSize: value }, "patch-width")} />
+                <InchField slider label="Patch height" hint={square ? "same as the width" : undefined} value={design.blockHeight ?? design.blockSize} min={1} max={Math.max(12, Math.ceil(design.blockHeight ?? design.blockSize))} step={0.25}
+                  onChange={(value) => resizePatch(square ? { blockSize: value, blockHeight: undefined } : { blockHeight: value }, "patch-height")} />
+                <Toggle label="Keep patches square" checked={square} onChange={(next) => (next ? resizePatch({ blockHeight: undefined }) : setDesign({ blockHeight: design.blockSize }))} />
                 <div className={styles.fieldLine}>
-                  <p>{composition.piecedPanelCount * design.rows * design.columns} squares. {inches(composition.blockCutSize)} cut becomes {inches(composition.blockFinishedSize)} sewn.</p>
-                  <button type="button" className={styles.textButton} onClick={() => setDesign({ blockSize: minimumSquareForGrid(plan, design) })}>Fit to panel</button>
+                  <p>{composition.piecedPanelCount * design.rows * design.columns} {square ? "squares" : "patches"}. {size(composition.blockCutSize, composition.blockCutHeight)} cut becomes {size(composition.blockFinishedSize, composition.blockFinishedHeight)} sewn.</p>
                 </div>
               </>
             ) : null}
+            <div className={styles.fieldPair}>
+              {design.mode !== "vertical-strips" ? <CountField label="Rows" value={design.rows} onChange={(rows) => setDesign({ rows }, "rows")} /> : null}
+              {design.mode !== "horizontal-strips" ? <CountField label="Columns" value={design.columns} onChange={(columns) => setDesign({ columns }, "columns")} /> : null}
+              {design.mode === "block-grid" ? (
+                <div className={styles.fieldLine}>
+                  <p>Rows and columns follow the patch size.</p>
+                  <button type="button" className={styles.textButton} onClick={() => setDesign(fitPatchToGrid(plan, design))}>Size patches to fit</button>
+                </div>
+              ) : null}
+            </div>
+            <CountField label="Patch colors" value={fabrics.patches.length} min={MIN_PATCH_COLORS} max={MAX_PATCH_COLORS} onChange={(count) => setFabrics({ patches: resizePatches(fabrics.patches, count) }, "patch-count")} />
             <div className={styles.patchColors}>
-              <span>Patch colors</span>
               {fabrics.patches.map((color, index) => (
-                <input key={index} type="color" aria-label={`Patch color ${index + 1}`} value={color} onChange={(event) => setFabrics({ patches: fabrics.patches.map((old, i) => (i === index ? event.target.value : old)) }, `patch-${index}`)} />
+                <label key={index}><input type="color" aria-label={`Patch color ${index + 1}`} value={color} onChange={(event) => setFabrics({ patches: fabrics.patches.map((old, i) => (i === index ? event.target.value : old)) }, `patch-${index}`)} /><small aria-hidden="true">{index + 1}</small></label>
               ))}
             </div>
             <More title="Piecing details">
               <Segmented label="Which panels are pieced" value={design.scope} options={[{ id: "both", label: "Both sides" }, { id: "front", label: "Front" }, { id: "back", label: "Back" }]} onChange={(scope) => setDesign({ scope })} />
               {design.mode === "block-grid" ? (
-                <Segmented label="What the square size means" value={design.blockSizeBasis} options={[{ id: "cut", label: "Size I cut" }, { id: "finished", label: "Size after sewing" }]}
-                  onChange={(basis) => setDesign({ blockSizeBasis: basis, blockSize: basis === "cut" ? composition.blockCutSize : composition.blockFinishedSize })} />
+                <Segmented label="What the patch size means" value={design.blockSizeBasis} options={[{ id: "cut", label: "Size I cut" }, { id: "finished", label: "Size after sewing" }]}
+                  onChange={(basis) => setDesign({ blockSizeBasis: basis, blockSize: basis === "cut" ? composition.blockCutSize : composition.blockFinishedSize, ...(design.blockHeight === undefined ? {} : { blockHeight: basis === "cut" ? composition.blockCutHeight : composition.blockFinishedHeight }) })} />
               ) : null}
-              <InchField label="Piecing seam" value={design.piecingAllowance} min={0.125} max={0.75} step={0.125} onChange={(piecingAllowance) => setDesign({ piecingAllowance }, "piecing")} />
-              <InchField label="Trim margin" hint="extra on every outside edge" value={design.trimMargin} min={0} max={2} step={0.125} onChange={(trimMargin) => setDesign({ trimMargin }, "trim")} />
+              <InchField label="Piecing seam" value={design.piecingAllowance} min={0.125} max={0.75} step={0.125} onChange={(piecingAllowance) => resizePatch({ piecingAllowance }, "piecing")} />
+              <InchField label="Trim margin" hint="extra on every outside edge" value={design.trimMargin} min={0} max={2} step={0.125} onChange={(trimMargin) => resizePatch({ trimMargin }, "trim")} />
             </More>
           </>
         ) : null}
         {tote ? (
           <>
-            <Toggle label="Contrast bottom" detail="A second fabric wraps the base" checked={design.contrastEnabled} onChange={(contrastEnabled) => { setDesign({ contrastEnabled, contrastRise: Math.min(design.contrastRise, Math.max(1, Math.floor(plan.finishedHeight / 2))) }); if (contrastEnabled) setRole("contrast"); }} />
-            {design.contrastEnabled ? <InchField label="Height up the side" value={design.contrastRise} min={0.5} max={Math.max(1, plan.finishedHeight - 0.5)} step={0.5} slider onChange={(contrastRise) => setDesign({ contrastRise }, "rise")} /> : null}
+            <Toggle label="Contrast bottom" detail="A second fabric wraps the base" checked={design.contrastEnabled} onChange={(contrastEnabled) => { resizePatch({ contrastEnabled, contrastRise: Math.min(design.contrastRise, Math.max(1, Math.floor(plan.finishedHeight / 2))) }); if (contrastEnabled) setRole("contrast"); }} />
+            {design.contrastEnabled ? <InchField label="Height up the side" value={design.contrastRise} min={0.5} max={Math.max(1, plan.finishedHeight - 0.5)} step={0.5} slider onChange={(contrastRise) => resizePatch({ contrastRise }, "rise")} /> : null}
           </>
         ) : null}
       </Section>
@@ -173,7 +191,7 @@ function ModeArt({ mode, colors, base }: { mode: OuterPanelDesign["mode"]; color
     <svg viewBox="0 0 56 42" aria-hidden="true">
       {Array.from({ length: rows * cols }, (_, index) => {
         const row = Math.floor(index / cols), col = index % cols;
-        return <rect key={index} x={(col * 56) / cols} y={(row * 42) / rows} width={56 / cols} height={42 / rows} fill={mode === "solid" ? base : colors[(row * 2 + col) % colors.length]} />;
+        return <rect key={index} x={(col * 56) / cols} y={(row * 42) / rows} width={56 / cols} height={42 / rows} fill={mode === "solid" ? base : colors[patchIndex(mode, row, col, colors.length)]} />;
       })}
     </svg>
   );
