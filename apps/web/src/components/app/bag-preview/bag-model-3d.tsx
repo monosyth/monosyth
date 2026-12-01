@@ -9,7 +9,7 @@ import type { BagBoxyHandleStyle, BagStructureFeel } from "@/lib/sewing/bag-stud
 import type { BagFabrics, FabricLook } from "@/lib/sewing/fabric-look";
 import type { OuterPanelComposition } from "@/lib/sewing/panel-composition";
 import type { ClosureOptions } from "@/components/app/bag-studio/types";
-import { bodyPoint, floorGeometry, getBagModel, handleGeometry, handleStitchLines, pocketGeometry, surfaceGeometry, zipperDropGeometry, type BagModel } from "./model-geometry";
+import { bodyPoint, bottomGeometry, floorGeometry, getBagModel, handleGeometry, handleStitchLines, pocketGeometry, roofUv, surfaceGeometry, zipperDropGeometry, type BagModel } from "./model-geometry";
 import { createFabricTexture, createPanelTexture, createWeaveTexture, type FabricPhotos } from "./fabric-materials";
 
 export type BagModelProps = {
@@ -51,24 +51,36 @@ function Stitch({points,color}: {points:Vector3[];color:string}) {
   return <Line points={points} color={color} lineWidth={.8} dashed dashSize={.055} gapSize={.042} transparent opacity={.85} />;
 }
 
-function Panel({model,props,face,inside,bump }: {model:BagModel;props:ModelProps;face:"front"|"back";inside:boolean;bump:Texture}) {
+/** The whole flat outer panel, shared by every part of the bag it folds around. */
+function usePanel(props: ModelProps, face: "front"|"back") {
+  return useResources(()=>createPanelTexture(props.plan,props.composition,face,props.fabrics,props.photos),[face,props.plan,props.composition,props.fabrics,props.photos]);
+}
+
+function Panel({model,props,face,map,bump }: {model:BagModel;props:ModelProps;face:"front"|"back";map?:Texture;bump:Texture}) {
+  const inside=!map;
   const geometry=useResources(()=>surfaceGeometry(model,props.plan,face,inside),[model,props.plan,face,inside]);
-  const texture=useResources(()=>inside
-    ? createFabricTexture(props.fabrics.lining,props.plan.boundingCutWidth,props.plan.cutHeight,props.photos)
-    : createPanelTexture(props.plan,props.composition,face,props.fabrics,props.photos),
-  [inside,face,props.plan,inside?null:props.composition,inside?props.fabrics.lining:props.fabrics,props.photos]);
   return <mesh geometry={geometry} castShadow={!inside} receiveShadow>
-    <Fabric map={texture} bump={bump} inside={inside}/>
+    {map?<Fabric map={map} bump={bump}/>:<Lining props={props} bump={bump}/>}
   </mesh>;
+}
+
+function Lining({props,bump}: {props:ModelProps;bump:Texture}) {
+  const map=useFabric(props.fabrics.lining,props.plan.boundingCutWidth,props.plan.cutHeight,props.photos);
+  return <Fabric map={map} bump={bump} inside/>;
 }
 
 function useFabric(look: FabricLook, width: number, height: number, photos: FabricPhotos) {
   return useResources(()=>createFabricTexture(look,width,height,photos),[look,width,height,photos]);
 }
 
-function Floor({model,look,photos,bump,inside}: {model:BagModel;look:FabricLook;photos:FabricPhotos;bump:Texture;inside:boolean}) {
+function Bottom({model,plan,face,map,bump}: {model:BagModel;plan:BagPatternPlan;face:"front"|"back";map:Texture;bump:Texture}) {
+  const geometry=useResources(()=>bottomGeometry(model,plan,face),[model,plan,face]);
+  return <mesh geometry={geometry} receiveShadow><Fabric map={map} bump={bump}/></mesh>;
+}
+
+function Floor({model,look,photos,bump}: {model:BagModel;look:FabricLook;photos:FabricPhotos;bump:Texture}) {
   const map=useFabric(look,model.width,model.depth,photos);
-  const geometry=useResources(()=>floorGeometry(model,inside),[model,inside]);
+  const geometry=useResources(()=>floorGeometry(model,true),[model]);
   return <mesh geometry={geometry} receiveShadow><Fabric map={map} bump={bump}/></mesh>;
 }
 
@@ -160,7 +172,7 @@ function ZipperDrop({model,side}: {model:BagModel;side:1|-1}) {
   </group>;
 }
 
-function canopyGeometry(model:BagModel, side:1|-1, length:number, y:number, gap:number) {
+function canopyGeometry(model:BagModel, side:1|-1, length:number, y:number, gap:number, plan:BagPatternPlan|null) {
   const positions:number[]=[],uvs:number[]=[],indices:number[]=[];
   const columns=48,rows=12;
   for(let row=0;row<=rows;row++) for(let col=0;col<=columns;col++) {
@@ -171,16 +183,20 @@ function canopyGeometry(model:BagModel, side:1|-1, length:number, y:number, gap:
     const cornerZ=Math.max(0,Math.abs(z)-(model.topDepth/2-radius-.065));
     const cornerInset=radius-Math.sqrt(Math.max(0,radius*radius-cornerZ*cornerZ));
     const sectionLength=Math.max(.1,length-2*cornerInset);
-    positions.push(model.shift+(u-.5)*sectionLength,y+edgeLift-.035*Math.sin(u*Math.PI)*Math.sin(v*Math.PI),z);
-    uvs.push(u,v);
+    const x=(u-.5)*sectionLength;
+    positions.push(model.shift+x,y+edgeLift-.035*Math.sin(u*Math.PI)*Math.sin(v*Math.PI),z);
+    if(plan) uvs.push(...roofUv(model,plan,side===1?"front":"back",x,z)); else uvs.push(u,v);
     if(row<rows&&col<columns) {const a=row*(columns+1)+col;indices.push(a,a+1,a+columns+1,a+1,a+columns+2,a+columns+1);}
   }
   const geometry=new BufferGeometry();geometry.setAttribute("position",new Float32BufferAttribute(positions,3));geometry.setAttribute("uv",new Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;
 }
 
-function ClosurePanel({model,props,side,length,y,gap,bump}: {model:BagModel;props:ModelProps;side:1|-1;length:number;y:number;gap:number;bump:Texture}) {
-  const geometry=useResources(()=>canopyGeometry(model,side,length,y,gap),[model,side,length,y,gap]);
-  const map=useFabric(props.fabrics.outer,length,model.depth/2,props.photos);
+/** The roof either side of the zipper: part of the panel on a boxy bag, a piece of its own on a tote. */
+function ClosurePanel({model,props,side,length,y,gap,bump,panel}: {model:BagModel;props:ModelProps;side:1|-1;length:number;y:number;gap:number;bump:Texture;panel:Texture}) {
+  const wraps=model.boxy?props.plan:null;
+  const geometry=useResources(()=>canopyGeometry(model,side,length,y,gap,wraps),[model,side,length,y,gap,wraps]);
+  const own=useFabric(props.fabrics.outer,length,model.depth/2,props.photos);
+  const map=wraps?panel:own;
   return <group>
     <mesh geometry={geometry} castShadow receiveShadow>
       <Fabric map={map} bump={bump}/>
@@ -194,6 +210,7 @@ export function BagModel3D(input:BagModelProps) {
   const {plan,bodyRecipe,closure,options,cutaway}=props;
   const model=useMemo(()=>getBagModel(plan,bodyRecipe,closure,options,{handles:props.hasHandles,structure:props.structure}),[plan,bodyRecipe,closure,options,props.hasHandles,props.structure]);
   const bump=useResources(()=>createWeaveTexture(plan.boundingCutWidth,plan.cutHeight),[plan.boundingCutWidth,plan.cutHeight]);
+  const panels={front:usePanel(props,"front"),back:usePanel(props,"back")};
   const strapBump=useResources(()=>createWeaveTexture(options.handleWidth,options.handleDrop*2+6,true),[options.handleWidth,options.handleDrop]);
   const recessed=!model.boxy&&closure==="recessed-zipper";
   const hasRoof=model.boxy||closure==="zipper-gusset"||recessed;
@@ -208,11 +225,11 @@ export function BagModel3D(input:BagModelProps) {
 
   return <group scale={model.scale}>
     {(["front","back"] as const).filter(face=>!cutaway||face!=="front").map(face=><group key={face}>
-      <Panel model={model} props={props} face={face} inside={false} bump={bump}/>
-      <Panel model={model} props={props} face={face} inside bump={bump}/>
+      <Panel model={model} props={props} face={face} map={panels[face]} bump={bump}/>
+      <Panel model={model} props={props} face={face} bump={bump}/>
     </group>)}
-    <Floor model={model} look={props.composition.design.contrastEnabled?props.fabrics.contrast:props.fabrics.outer} photos={props.photos} bump={bump} inside={false}/>
-    <Floor model={model} look={props.fabrics.lining} photos={props.photos} bump={bump} inside/>
+    {(["front","back"] as const).map(face=><Bottom key={face} model={model} plan={plan} face={face} map={panels[face]} bump={bump}/>)}
+    <Floor model={model} look={props.fabrics.lining} photos={props.photos} bump={bump}/>
     {<group>
       <Stitch points={cutaway?topStitch.slice(80):topStitch} color={props.thread}/>
       <Stitch points={cutaway?bottomStitch.slice(80):bottomStitch} color={props.thread}/>
@@ -236,7 +253,7 @@ export function BagModel3D(input:BagModelProps) {
       <EndLoop model={model} props={props} side={-1} carry={props.boxyHandleStyle!=="grab-tabs"} bump={strapBump}/>
       {(props.boxyHandleStyle==="grab-tabs"||props.boxyHandleStyle==="both")&&<EndLoop model={model} props={props} side={1} carry={false} bump={strapBump}/>}
     </>}
-    {hasRoof&&([1,-1] as const).filter(side=>!cutaway||side===-1).map(side=><ClosurePanel key={side} model={model} props={props} side={side} length={roofLength} y={roofY} gap={gap} bump={bump}/>)}
+    {hasRoof&&([1,-1] as const).filter(side=>!cutaway||side===-1).map(side=><ClosurePanel key={side} model={model} props={props} side={side} length={roofLength} y={roofY} gap={gap} bump={bump} panel={panels[side===1?"front":"back"]}/>)}
     {(hasRoof||model.ridge)&&<group position={[model.shift,0,0]}><Zipper length={model.ridge?model.topWidth:roofLength} y={roofY+.025}/></group>}
     {model.boxy&&plan.boxyZipper==="halfway"&&([1,-1] as const).map(side=><ZipperDrop key={side} model={model} side={side}/>)}
     {closure==="side-zipper"&&!model.boxy&&<group position={[(options.sideZipperSide==="left"?-1:1)*(model.width/2+.055),model.height-Math.min(options.sideZipperLength,model.height-.3)/2,0]} rotation={[0,0,options.sideZipperSide==="left"?Math.PI/2:-Math.PI/2]}>

@@ -63,7 +63,99 @@ export function bodyPoint(model: BagModel, u: number, v: number, lining = false)
   return new Vector3(x + shift * v, v * height - mouthDip + (lining ? .012 : 0), z);
 }
 
-export function surfaceGeometry(model: BagModel, plan: BagPatternPlan, face: "front" | "back", lining = false) {
+type Face = "front" | "back";
+
+/** Where a point of the flat panel lands in its texture. Seen from outside, a panel's left edge is raw x 0. */
+const panelUv = (plan: BagPatternPlan, rawX: number, rawY: number) => [rawX / plan.boundingCutWidth, 1 - rawY / plan.cutHeight] as const;
+
+/** Raw x of a spot on the top or bottom, `x` inches along the bag from its middle. */
+const spanX = (model: BagModel, plan: BagPatternPlan, face: Face, x: number) =>
+  plan.seamAllowance - (model.boxy ? 0 : Math.min(0, plan.leftTopInset)) + plan.cornerCut + model.width / 2 + (face === "front" ? x : -x);
+
+/** A boxy panel starts at the zipper and folds down over the side, so the roof is the same cloth. */
+export const roofUv = (model: BagModel, plan: BagPatternPlan, face: Face, x: number, z: number) =>
+  panelUv(plan, spanX(model, plan, face, x), plan.seamAllowance + Math.abs(z));
+
+/** Half of the underside: the rest of the same panel, down to the bottom seam. */
+export function bottomGeometry(model: BagModel, plan: BagPatternPlan, face: Face) {
+  const start = face === "front" ? 0 : .5, steps = 80;
+  const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+  const add = (x: number, z: number) => {
+    positions.push(x, .015, z);
+    uvs.push(...panelUv(plan, spanX(model, plan, face, x), plan.cutHeight - plan.seamAllowance - Math.abs(z)));
+  };
+  add(0, 0);
+  for (let i = 0; i <= steps; i++) {
+    const p = bodyPoint(model, start + i / steps / 2, 0);
+    add(p.x, p.z);
+    if (i < steps) indices.push(0, i + 2, i + 1);
+  }
+  return built(positions, uvs, indices);
+}
+
+function built(positions: number[], uvs: number[], indices: number[]) {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/**
+ * With the zipper halfway down, each end is the top folded down to meet the bottom folded up, at a seam
+ * across the middle. Its patches turn with the cloth, so the ends are mapped apart from the side.
+ */
+function halfwaySurface(model: BagModel, plan: BagPatternPlan, face: Face, lining: boolean) {
+  const rows = 32, endColumns = 16, sideColumns = 64, columns = endColumns * 2 + sideColumns;
+  const { width, depth, height } = model, s = plan.seamAllowance;
+  const r = Math.min(.32, depth * .095, width / 2.1, depth / 2.1), arc = Math.PI * r / 2;
+  const endShare = (depth / 2 - r + arc / 2) / (2 * (width + depth - 4 * r) + 4 * arc);
+  const start = face === "front" ? 0 : .5;
+  const across = Array.from({ length: columns + 1 }, (_, i) =>
+    i <= endColumns ? endShare * i / endColumns
+    : i <= endColumns + sideColumns ? endShare + (.5 - 2 * endShare) * (i - endColumns) / sideColumns
+    : .5 - endShare * (columns - i) / endColumns);
+  // One smooth surface first, so cutting it into pieces leaves no creases in the light.
+  const points: number[] = [], faces: number[] = [];
+  for (let y = 0; y <= rows; y++) for (let x = 0; x <= columns; x++) {
+    const p = bodyPoint(model, start + across[x], y / rows, lining);
+    points.push(p.x, p.y, p.z);
+    if (x < columns && y < rows) { const a = y * (columns + 1) + x; faces.push(a, a + 1, a + columns + 1, a + 1, a + columns + 2, a + columns + 1); }
+  }
+  const whole = built(points, points.map(() => 0).slice(0, points.length / 3 * 2), faces);
+  const normal = whole.getAttribute("normal");
+  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
+  const piece = (x0: number, x1: number, y0: number, y1: number, raw: (x: number, v: number) => readonly [number, number]) => {
+    const first = positions.length / 3, wide = x1 - x0 + 1;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const k = y * (columns + 1) + x;
+      positions.push(points[k * 3], points[k * 3 + 1], points[k * 3 + 2]);
+      normals.push(normal.getX(k), normal.getY(k), normal.getZ(k));
+      uvs.push(...panelUv(plan, ...raw(x, y / rows)));
+      if (x < x1 && y < y1) { const a = first + (y - y0) * wide + x - x0; indices.push(a, a + 1, a + wide, a + 1, a + wide + 1, a + wide); }
+    }
+  };
+  for (const right of [false, true]) for (const upper of [false, true]) {
+    const x0 = right ? columns - endColumns : 0, x1 = right ? columns : endColumns;
+    piece(x0, x1, upper ? rows / 2 : 0, upper ? rows : rows / 2, (x, v) => {
+      const out = s + Math.abs(v - .5) * height, down = s + (right ? columns - x : x) / endColumns * depth / 2;
+      return [right ? plan.cutWidth - out : out, upper ? down : plan.cutHeight - down];
+    });
+  }
+  piece(endColumns, columns - endColumns, 0, rows, (x, v) =>
+    [s + plan.cornerCut + (x - endColumns) / sideColumns * width, plan.cutHeight - s - depth / 2 - v * height]);
+  whole.dispose();
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+export function surfaceGeometry(model: BagModel, plan: BagPatternPlan, face: Face, lining = false) {
+  if (model.boxy && plan.boxyZipper === "halfway") return halfwaySurface(model, plan, face, lining);
   const columns = 96, rows = 32;
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
   const start = face === "front" ? 0 : .5;
