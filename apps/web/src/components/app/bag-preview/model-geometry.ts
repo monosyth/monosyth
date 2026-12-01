@@ -1,0 +1,193 @@
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
+import { clamp, type BagPatternPlan, type BagBodyRecipe, type BagClosure } from "@/lib/sewing/bag-pattern";
+import type { BagStructureFeel } from "@/lib/sewing/bag-studio-storage";
+import type { ClosureOptions as BagOutcomeOptions } from "@/components/app/bag-studio/types";
+
+// How far an empty bag slumps: foam barely moves, unlined cotton folds.
+const slumps: Record<BagStructureFeel, number> = { draped: 1.7, "woven-interfaced": 1, "fleece-padded": .6, "foam-standing": .22 };
+
+export type BagModel = ReturnType<typeof getBagModel>;
+
+/** Inches remain the common model unit; display scale never feeds cutting math. */
+export function getBagModel(plan: BagPatternPlan, recipe: BagBodyRecipe, closure: BagClosure, options: BagOutcomeOptions, extra: { handles?: boolean; structure?: BagStructureFeel } = {}) {
+  const boxy = recipe === "four-corner-boxy";
+  const width = Math.max(0.5, plan.finishedBaseWidth);
+  const height = Math.max(0.5, plan.finishedHeight);
+  const depth = Math.max(0.25, plan.finishedDepth);
+  const ridge = !boxy && closure === "top-zipper";
+  const topWidth = boxy ? width : Math.max(0.5, plan.finishedTopOpening - (ridge ? 0 : depth));
+  const topDepth = ridge ? 0.12 : depth;
+  const shift = boxy ? 0 : (plan.leftTopInset - plan.rightTopInset) / 2;
+  const handles = !boxy && !ridge && (extra.handles ?? closure === "open-tote");
+  const slump = slumps[extra.structure ?? "woven-interfaced"];
+  const totalHeight = height + (handles ? options.handleDrop + options.handleWidth : 0);
+  const scale = 4.4 / Math.max(width, topWidth + Math.abs(shift) * 2, height + (totalHeight - height) * .84, depth);
+  return { width, height, depth, topWidth, topDepth, shift, boxy, ridge, handles, totalHeight, scale, slump };
+}
+
+/** Constant-distance rounded rim, starting at the left side seam. */
+export function rimPoint(u: number, width: number, depth: number, radius: number): [number, number] {
+  const r = Math.min(radius, width / 2.1, depth / 2.1);
+  const x = width / 2, z = depth / 2;
+  const arc = Math.PI * r / 2;
+  const segments: Array<{ length: number; at: (t: number) => [number, number] }> = [
+    { length: z-r, at: t => [-x, t*(z-r)] },
+    { length: arc, at: t => [-x+r+r*Math.cos(Math.PI-t*Math.PI/2), z-r+r*Math.sin(Math.PI-t*Math.PI/2)] },
+    { length: width-2*r, at: t => [-x+r+t*(width-2*r), z] },
+    { length: arc, at: t => [x-r+r*Math.cos(Math.PI/2-t*Math.PI/2), z-r+r*Math.sin(Math.PI/2-t*Math.PI/2)] },
+    { length: depth-2*r, at: t => [x, z-r-t*(depth-2*r)] },
+    { length: arc, at: t => [x-r+r*Math.cos(-t*Math.PI/2), -z+r+r*Math.sin(-t*Math.PI/2)] },
+    { length: width-2*r, at: t => [x-r-t*(width-2*r), -z] },
+    { length: arc, at: t => [-x+r+r*Math.cos(-Math.PI/2-t*Math.PI/2), -z+r+r*Math.sin(-Math.PI/2-t*Math.PI/2)] },
+    { length: z-r, at: t => [-x, -z+r+t*(z-r)] },
+  ];
+  let travel = clamp(u, 0, 1) * segments.reduce((sum, seg) => sum + seg.length, 0);
+  for (const seg of segments) {
+    if (travel <= seg.length) return seg.at(seg.length > 0 ? travel / seg.length : 0);
+    travel -= seg.length;
+  }
+  return [-x, 0];
+}
+
+export function bodyPoint(model: BagModel, u: number, v: number, lining = false) {
+  const { width, height, depth, topWidth, topDepth, shift, boxy, slump } = model;
+  const edgeRoll = Math.pow(Math.abs(v - 0.5) * 2, 16) * Math.min(depth * .018, .065);
+  // Shallow inward folds keep the measured envelope intact, rather than inflating it.
+  const wave = Math.sin(u * Math.PI * 10 + v * 3) ** 2;
+  const softInset = slump * Math.sin(v * Math.PI) * (boxy ? .035 + .055*wave : .055 + .16*wave);
+  const inset = edgeRoll + softInset + (lining ? Math.min(.055, depth * .06) : 0);
+  const w = Math.max(.1, width + (topWidth - width) * v - inset * 2);
+  const d = Math.max(.08, depth + (topDepth - depth) * v - inset * 2);
+  const [x, z] = rimPoint(u, w, d, Math.min(.32, depth * .095));
+  const mouthDip = boxy || model.ridge ? 0 : .07 * Math.sin(u * Math.PI * 2) ** 2 * v ** 10;
+  return new Vector3(x + shift * v, v * height - mouthDip + (lining ? .012 : 0), z);
+}
+
+export function surfaceGeometry(model: BagModel, plan: BagPatternPlan, face: "front" | "back", lining = false) {
+  const columns = 96, rows = 32;
+  const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+  const start = face === "front" ? 0 : .5;
+  const topRaw = model.boxy ? plan.cornerCut + plan.seamAllowance : plan.topTakeUp;
+  const bottomRaw = plan.cutHeight - plan.cornerCut - plan.seamAllowance;
+  for (let y = 0; y <= rows; y++) {
+    const v = y / rows;
+    for (let x = 0; x <= columns; x++) {
+      const t = x / columns;
+      const p = bodyPoint(model, start + t / 2, v, lining);
+      positions.push(p.x, p.y, p.z);
+      // Map the assembled face back to its raw panel, including hidden seam margins.
+      const left = model.boxy ? plan.seamAllowance : plan.seamAllowance + plan.leftTopInset * v - Math.min(0, plan.leftTopInset);
+      const right = model.boxy ? plan.cutWidth - plan.seamAllowance : plan.cutWidth - plan.seamAllowance - plan.rightTopInset * v - Math.min(0, plan.leftTopInset);
+      uvs.push((left + t * (right-left)) / plan.boundingCutWidth, 1 - (bottomRaw + (topRaw-bottomRaw)*v) / plan.cutHeight);
+      if (x < columns && y < rows) {
+        const a = y * (columns+1) + x;
+        indices.push(a, a+1, a+columns+1, a+1, a+columns+2, a+columns+1);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function floorGeometry(model: BagModel, lining = false) {
+  const positions = [0, lining ? .07 : .015, 0], uvs = [.5,.5], indices: number[] = [];
+  for (let i = 0; i <= 160; i++) {
+    const p = bodyPoint(model, i/160, 0, lining);
+    positions.push(p.x, lining ? .07 : .015, p.z);
+    uvs.push(p.x/model.width+.5, p.z/model.depth+.5);
+    if (i < 160) indices.push(0, lining ? i+1 : i+2, lining ? i+2 : i+1);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions,3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Padded strap along the same elliptical centerline as the handle cutting calculator. */
+export function handleGeometry(model: BagModel, options: BagOutcomeOptions, side: 1 | -1) {
+  const width = Math.max(.1, options.handleWidth);
+  const thick = Math.min(.16, width * .12);
+  const spacing = Math.max(width, model.topWidth - 2 * options.handleInset);
+  const drop = Math.max(.1, options.handleDrop) + width / 2;
+  const attachment = Math.min(model.height-.1, Math.max(.1, options.handleAttachmentDepth));
+  const face = model.topDepth/2 + .02 + thick;
+  // Straps lean away from the mouth as they rise, the way real ones fall open.
+  const lean = Math.min(2.2, drop * .16);
+  const centers: Vector3[] = [];
+  for (let i=0;i<=12;i++) centers.push(new Vector3(-spacing/2, model.height-attachment+attachment*i/12, side*face));
+  for (let i=1;i<=96;i++) {
+    const a = Math.PI - i/96*Math.PI;
+    centers.push(new Vector3(Math.cos(a)*spacing/2, model.height+Math.sin(a)*drop, side*(face + Math.sin(a)**2*lean)));
+  }
+  for (let i=1;i<=12;i++) centers.push(new Vector3(spacing/2, model.height-attachment*i/12, side*face));
+  // Rounded-edge cross section: [across the strap, through its thickness].
+  const profile: [number, number][] = [[-.5,0],[-.47,.8],[-.4,1],[0,1.12],[.4,1],[.47,.8],[.5,0],[.47,-.8],[.4,-1],[0,-1],[-.4,-1],[-.47,-.8],[-.5,0]];
+  const ring = profile.length;
+  const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+  centers.forEach((center, i) => {
+    const tangent = centers[Math.min(i+1,centers.length-1)].clone().sub(centers[Math.max(0,i-1)]).normalize();
+    const across = new Vector3(tangent.y,-tangent.x,0).normalize();
+    const out = new Vector3().crossVectors(tangent, across).normalize().multiplyScalar(-side);
+    if (out.z * side < 0) out.negate();
+    profile.forEach(([u, t]) => {
+      const p = center.clone().addScaledVector(across, u*width).addScaledVector(out, t*thick);
+      positions.push(p.x+model.shift,p.y,p.z);
+      uvs.push(u+.5,i/(centers.length-1));
+    });
+    if (i<centers.length-1) for (let k=0;k<ring-1;k++) {
+      const a=i*ring+k;
+      indices.push(a,a+1,a+ring,a+1,a+ring+1,a+ring);
+    }
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
+  geometry.setAttribute("uv",new Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Two stitch lines near the strap's edges, on the outward face. */
+export function handleStitchLines(geometry: BufferGeometry) {
+  const attr = geometry.getAttribute("position"), ring = 13;
+  return [2, 4].map(k => Array.from({length: attr.count/ring}, (_, i) => {
+    const center = new Vector3(attr.getX(i*ring+9), attr.getY(i*ring+9), attr.getZ(i*ring+9));
+    const p = new Vector3(attr.getX(i*ring+k), attr.getY(i*ring+k), attr.getZ(i*ring+k));
+    return p.add(p.clone().sub(center).normalize().multiplyScalar(.006));
+  }));
+}
+
+/** A patch pocket lying on the back lining, in finished inches. */
+export function pocketGeometry(model: BagModel, width: number, height: number) {
+  const perimeter = 2 * (model.width + model.depth);
+  const half = Math.min(.24, width / perimeter / 2);
+  const middle = .58 * model.height;
+  const low = Math.max(.06, (middle - height/2) / model.height), high = Math.min(.94, (middle + height/2) / model.height);
+  const columns = 24, rows = 12;
+  const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+  for (let y=0;y<=rows;y++) for (let x=0;x<=columns;x++) {
+    const u = .75 + (x/columns*2-1)*half, v = low + (high-low)*y/rows;
+    const p = bodyPoint(model, u, v, true);
+    // The top edge gapes slightly, as an open pocket does.
+    p.z += .07 + (y === rows ? .05 : 0) + .05 * Math.sin(Math.PI*x/columns) * (y/rows)**2;
+    positions.push(p.x,p.y,p.z);
+    uvs.push(x/columns,y/rows);
+    if (x<columns&&y<rows) { const a=y*(columns+1)+x; indices.push(a,a+columns+1,a+1,a+1,a+columns+1,a+columns+2); }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
+  geometry.setAttribute("uv",new Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const at = (x: number, y: number) => { const i=(y*(columns+1)+x)*3; return new Vector3(positions[i],positions[i+1],positions[i+2]+.02); };
+  const edge = [...Array.from({length:rows+1},(_,i)=>at(1,rows-i)), ...Array.from({length:columns-1},(_,i)=>at(1+i,0)), ...Array.from({length:rows+1},(_,i)=>at(columns-1,i))];
+  const center = Array.from({length:rows+1},(_,i)=>at(columns/2,i));
+  const hem = Array.from({length:columns+1},(_,i)=>at(i,rows-1));
+  return { geometry, edge, center, hem };
+}

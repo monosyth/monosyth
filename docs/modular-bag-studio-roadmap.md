@@ -8,6 +8,12 @@ Working product phrase: **One bag grammar. Many useful constructions.**
 
 This document is planning material for the private Monosyth workspace. It is not website copy and should not be published with the app.
 
+## Where it stands (November 30, 2026)
+
+The studio was rebuilt around one flow: pick a starting bag, then Design (size, opening, handles, fabric, inside, with live 3D and a draggable flat pattern), Cut (shopping list, cut list, every piece laid out on yardage or fat quarters) and Sew (one step at a time, with progress kept). Bags save themselves in the browser, with undo. Still open from the phases below: saving across devices, curved shapes, more pocket types, adjustable straps and hardware.
+
+`npm run audit:bag-studio` covers the math, storage, layouts, sewing steps and starting bags.
+
 ## Product thesis
 
 Most tote, zipper-tote, project-bag, and related tutorials are variations of the same underlying construction system. Modular Bag Studio should teach and generate that system instead of becoming a disconnected catalog of patterns.

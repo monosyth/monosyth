@@ -5,6 +5,7 @@ import type {
 } from "@/lib/sewing/bag-pattern";
 import type { OuterPanelDesign } from "@/lib/sewing/panel-composition";
 import type { HandleMaterial } from "@/lib/sewing/tote-handle";
+import { normalizeFabrics, type BagFabrics } from "@/lib/sewing/fabric-look";
 
 export type BagStudioSizeBasis = "finished" | "cut";
 export type BagStudioFabricSource = "bolt" | "fat-quarters";
@@ -62,7 +63,17 @@ export type BagStudioSnapshot = {
   snapStep: BagStudioSnapStep;
   fabricSettings: BagStudioFabricSettings;
   previewYaw: number;
+  /** Tote straps. Missing on older designs, where only open totes had them. */
+  handlesEnabled?: boolean;
+  fabrics?: BagFabrics;
 };
+
+export type BagBodySnapshot = Pick<BagStudioSnapshot,
+  "bodyRecipe" | "closure" | "closureOptions" | "outerDesign" | "structureFeel" | "pocketStyle" |
+  "pullTabs" | "boxyHandleStyle" | "boxyBoxingMethod" | "handlesEnabled">;
+
+/** Checked-off cut pieces and sewing steps. Kept outside undo history. */
+export type BagProgress = { cut: string[]; sewn: string[] };
 
 export type SavedBagDesign = {
   id: string;
@@ -70,6 +81,7 @@ export type SavedBagDesign = {
   createdAt: string;
   updatedAt: string;
   snapshot: BagStudioSnapshot;
+  progress?: BagProgress;
 };
 
 export type BagStudioStoredState = {
@@ -79,6 +91,9 @@ export type BagStudioStoredState = {
     activeSavedBagId: string | null;
     activeTab: BagStudioTab;
     snapshot: BagStudioSnapshot;
+    /** Set once the bag saves itself. Older working copies had a separate Update step. */
+    autosave?: boolean;
+    progress?: BagProgress;
   };
   savedBags: SavedBagDesign[];
 };
@@ -151,6 +166,24 @@ function timestamp(value: unknown, fallback: string) {
   if (typeof value !== "string") return fallback;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : fallback;
+}
+
+function stringList(value: unknown) {
+  return Array.isArray(value)
+    ? [...new Set(value.filter((item): item is string => typeof item === "string").map((item) => item.slice(0, 120)))].slice(0, 120)
+    : [];
+}
+
+export function normalizeProgress(value: unknown): BagProgress {
+  const input = isRecord(value) ? value : {};
+  return { cut: stringList(input.cut), sewn: stringList(input.sewn) };
+}
+
+/** Tote straps work with every rim except the flat zipped ridge of a top-zipper pouch. */
+export function bagHasHandles(snapshot: Pick<BagStudioSnapshot, "bodyRecipe" | "closure" | "handlesEnabled">) {
+  return snapshot.bodyRecipe === "two-panel-tote" &&
+    snapshot.closure !== "top-zipper" &&
+    (snapshot.handlesEnabled ?? snapshot.closure === "open-tote");
 }
 
 export function normalizePreviewYaw(value: number) {
@@ -382,6 +415,9 @@ export function normalizeBagStudioSnapshot(
     previewYaw: normalizePreviewYaw(
       finiteNumber(input.previewYaw, fallback.previewYaw),
     ),
+    // Optional settings stay absent on older designs so they round-trip unchanged.
+    ...(typeof input.handlesEnabled === "boolean" ? { handlesEnabled: input.handlesEnabled } : {}),
+    ...(isRecord(input.fabrics) ? { fabrics: normalizeFabrics(input.fabrics, fallback.fabrics) } : {}),
   };
 }
 
@@ -422,6 +458,7 @@ export function parseBagStudioState(
               createdAt,
               updatedAt: timestamp(saved.updatedAt, createdAt),
               snapshot: normalizeBagStudioSnapshot(saved.snapshot, fallback),
+              ...(saved.progress ? { progress: normalizeProgress(saved.progress) } : {}),
             };
           })
           .filter((saved, index, all) =>
@@ -448,6 +485,8 @@ export function parseBagStudioState(
         activeSavedBagId,
         activeTab: enumValue(workingCopy.activeTab, tabs, "studio"),
         snapshot: normalizeBagStudioSnapshot(workingCopy.snapshot, fallback),
+        ...(workingCopy.autosave === true ? { autosave: true } : {}),
+        ...(workingCopy.progress ? { progress: normalizeProgress(workingCopy.progress) } : {}),
       },
       savedBags,
     };

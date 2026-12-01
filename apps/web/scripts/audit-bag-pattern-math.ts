@@ -20,7 +20,8 @@ import {
 import { calculateRecessedZipperKit } from "../src/lib/sewing/recessed-zipper";
 import { calculateToteHandlePlan } from "../src/lib/sewing/tote-handle";
 import { calculateFrenchCornerPlan } from "../src/lib/sewing/corner-construction";
-import { boxyBagSewingSteps, frenchBoxyMeasurements } from "../src/components/app/bag-studio/utils";
+import { starters } from "../src/components/app/bag-studio/constants";
+import { deriveBag } from "../src/components/app/bag-studio/derive";
 
 let checks = 0;
 const near = (actual: number, expected: number, message: string) => {
@@ -456,11 +457,12 @@ yes(frenchPlanHalfInch.valid, "french corner plan with 5 inch target and 1/2 inc
 near(frenchPlanHalfInch.firstPassSpan, 4, "5 inch target with 1/2 inch seam has 4 inch first pass span");
 near(frenchPlanHalfInch.firstPassHeight, 2, "5 inch target with 1/2 inch seam has 2 inch first pass height");
 
-const caddy = calculateBoxyBagPlan(draftFromFinishedBoxyBag({ length: 11, width: 6, height: 5, seamAllowance: 0.25, fabricWidth: 44 }));
-const caddyFrench = frenchBoxyMeasurements(caddy);
-yes(caddyFrench.pinchLine === "5 1/2″", `French pinch line follows box width: ${caddyFrench.pinchLine}`);
-yes(boxyBagSewingSteps(caddy).some((step) => step.includes(`mark a ${caddyFrench.pinchLine} line`)), "French steps use the computed pinch line");
-yes(boxyBagSewingSteps(caddy).some((step) => step.includes(caddyFrench.panel)), "French steps use the panel size for fleece");
+const caddyStarter = starters.find((starter) => starter.id === "caddy");
+assert.ok(caddyStarter, "caddy starter exists");
+const caddy = deriveBag({ ...caddyStarter.snapshot, boxyBoxingMethod: "pinch-french-seam", structureFeel: "fleece-padded" });
+const caddyText = caddy.steps.flatMap((step) => step.body).join(" ");
+yes(caddyText.includes("mark a 5 1/2″ line"), "French steps use the compensated pinch line for a 6 inch box");
+yes(caddyText.includes("16 1/2″ by 10 1/2″ piece of fusible fleece"), "French steps use the fleece size, not the panel size");
 
 process.stdout.write(`${checks} sewing-math checks passed\n`);
 

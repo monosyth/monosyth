@@ -1,0 +1,180 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { swatchDataUrl, type FabricPhotos } from "@/components/app/bag-preview/fabric-materials";
+import type { BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
+import { defaultFabrics, fabricPalettes, printChoices, type BagFabrics, type FabricLook, type FabricRole } from "@/lib/sewing/fabric-look";
+import { calculateOuterPanelComposition, minimumSquareForGrid, type OuterPanelDesign } from "@/lib/sewing/panel-composition";
+import { CountField, InchField, More, Section, Segmented, Toggle } from "./controls";
+import { outerDesignForBody } from "./cut-pieces";
+import { planFor, type DerivedBag } from "./derive";
+import { inches } from "./format";
+import { savePhoto, useFabricPhotos } from "./local-images";
+import styles from "./studio.module.css";
+
+type Edit = (change: (snapshot: BagStudioSnapshot) => BagStudioSnapshot, key?: string) => void;
+
+/** Swatches are drawn in the browser, so they appear right after mount. */
+function Swatch({ look, photos, size = 96, span = 3 }: { look: FabricLook; photos: FabricPhotos; size?: number; span?: number }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (box.current) box.current.style.backgroundImage = `url(${swatchDataUrl(look, photos, size, span)})`;
+  }, [look, photos, size, span]);
+  return <span ref={box} className={styles.swatch} style={{ backgroundColor: look.color }} aria-hidden="true" />;
+}
+
+const noPhotos: FabricPhotos = {};
+const roleNames: Record<FabricRole, string> = { outer: "Outer", lining: "Lining", contrast: "Contrast" };
+
+export function FabricPanel({ snapshot, derived, onEdit }: { snapshot: BagStudioSnapshot; derived: DerivedBag; onEdit: Edit }) {
+  const fabrics = snapshot.fabrics ?? defaultFabrics;
+  const photos = useFabricPhotos(fabrics);
+  const [role, setRole] = useState<FabricRole>("outer");
+  const [photoError, setPhotoError] = useState("");
+  const upload = useRef<HTMLInputElement>(null);
+  const tote = snapshot.bodyRecipe === "two-panel-tote";
+  const design = outerDesignForBody(snapshot);
+  const { composition, plan } = derived;
+  const pieced = design.mode !== "solid";
+  const roles: FabricRole[] = design.contrastEnabled ? ["outer", "lining", "contrast"] : ["outer", "lining"];
+  const shown = roles.includes(role) ? role : "outer";
+  const look = fabrics[shown];
+
+  const setFabrics = (next: Partial<BagFabrics>, key?: string) => onEdit((old) => ({ ...old, fabrics: { ...(old.fabrics ?? defaultFabrics), ...next } }), key);
+  const setLook = (change: Partial<FabricLook>, key?: string) => onEdit((old) => {
+    const now = old.fabrics ?? defaultFabrics;
+    return { ...old, fabrics: { ...now, [shown]: { ...now[shown], ...change } } };
+  }, key);
+  const setDesign = (change: Partial<OuterPanelDesign>, key?: string) => onEdit((old) => ({ ...old, outerDesign: { ...old.outerDesign, ...change } }), key);
+
+  /** Turning on patchwork should give a grid that already covers the panel. */
+  const chooseMode = (mode: OuterPanelDesign["mode"]) => onEdit((old) => {
+    const next = { ...old.outerDesign, mode };
+    const check = calculateOuterPanelComposition(planFor(old), outerDesignForBody({ ...old, outerDesign: next }));
+    if (mode === "block-grid" && !check.valid) {
+      next.blockSize = Math.ceil(minimumSquareForGrid(planFor(old), next) * 2) / 2;
+    }
+    return { ...old, outerDesign: next };
+  });
+
+  async function addPhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoError("");
+    try {
+      const photoId = await savePhoto(file);
+      setLook({ print: "photo", photoId, scale: look.print === "photo" ? look.scale : 6 });
+    } catch {
+      setPhotoError("That photo could not be added. Try a JPEG or PNG, or remove an older fabric photo.");
+    }
+  }
+
+  return (
+    <>
+      <Section title="Color story">
+        <div className={styles.palettes}>
+          {fabricPalettes.map((item) => (
+            <button type="button" key={item.id} aria-pressed={JSON.stringify(item.fabrics) === JSON.stringify(fabrics)} onClick={() => onEdit((old) => ({ ...old, fabrics: item.fabrics }))}>
+              <span><Swatch look={item.fabrics.outer} photos={noPhotos} size={72} span={2.6} /><Swatch look={item.fabrics.lining} photos={noPhotos} size={48} span={1.8} /></span>
+              {item.name}
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Each fabric">
+        <Segmented label="Fabric to change" value={shown} options={roles.map((id) => ({ id, label: roleNames[id] }))} onChange={setRole} />
+        <div className={styles.prints} role="group" aria-label={`${roleNames[shown]} print`}>
+          {printChoices.map((print) => (
+            <button type="button" key={print.id} aria-pressed={look.print === print.id} onClick={() => setLook({ print: print.id, scale: print.repeat })}>
+              <Swatch look={{ ...look, print: print.id, scale: print.repeat }} photos={noPhotos} />
+              {print.label}
+            </button>
+          ))}
+          <button type="button" aria-pressed={look.print === "photo"} onClick={() => (look.photoId && photos[look.photoId] && look.print !== "photo" ? setLook({ print: "photo" }) : upload.current?.click())}>
+            {look.photoId && photos[look.photoId] ? <Swatch look={{ ...look, print: "photo", scale: 3 }} photos={photos} /> : <span className={styles.swatchAdd} aria-hidden="true">+</span>}
+            Your photo
+          </button>
+        </div>
+        <input ref={upload} type="file" accept="image/*" hidden onChange={(event) => { void addPhoto(event.target.files?.[0]); event.target.value = ""; }} />
+        {photoError ? <p className={styles.fieldError} role="alert">{photoError}</p> : null}
+        {look.print === "photo" ? (
+          <>
+            <InchField label="Photo width" hint="how much fabric the photo shows" value={look.scale} min={1} max={24} step={0.5} slider onChange={(scale) => setLook({ scale }, "scale")} />
+            <button type="button" className={styles.textButton} onClick={() => upload.current?.click()}>Choose a different photo</button>
+          </>
+        ) : (
+          <div className={styles.colorRow}>
+            <label>Color<input type="color" value={look.color} onChange={(event) => setLook({ color: event.target.value }, `color-${shown}`)} /></label>
+            {look.print === "solid" ? null : <label>{look.print === "linen" ? "Thread" : "Print"}<input type="color" value={look.accent} onChange={(event) => setLook({ accent: event.target.value }, `accent-${shown}`)} /></label>}
+            {derived.hasHandles && snapshot.closureOptions.handleMaterial === "webbing" ? <label>Straps<input type="color" value={fabrics.straps} onChange={(event) => setFabrics({ straps: event.target.value }, "straps")} /></label> : null}
+          </div>
+        )}
+        {look.print !== "photo" && look.print !== "solid" && look.print !== "linen" ? (
+          <InchField label="Print size" hint="one repeat" value={look.scale} min={0.25} max={8} step={0.25} slider onChange={(scale) => setLook({ scale }, "scale")} />
+        ) : null}
+      </Section>
+
+      <Section title="Outside panels">
+        <div className={styles.modes} role="group" aria-label="Outside panel style">
+          {([["solid", "One piece"], ["block-grid", "Patchwork"], ["vertical-strips", "Columns"], ["horizontal-strips", "Rows"]] as const).map(([mode, label]) => (
+            <button type="button" key={mode} aria-pressed={design.mode === mode} onClick={() => chooseMode(mode)}>
+              <ModeArt mode={mode} colors={fabrics.patches} base={fabrics.outer.color} />
+              {label}
+            </button>
+          ))}
+        </div>
+        {pieced ? (
+          <>
+            <div className={styles.fieldPair}>
+              {design.mode !== "vertical-strips" ? <CountField label="Rows" value={design.rows} onChange={(rows) => setDesign({ rows }, "rows")} /> : null}
+              {design.mode !== "horizontal-strips" ? <CountField label="Columns" value={design.columns} onChange={(columns) => setDesign({ columns }, "columns")} /> : null}
+            </div>
+            {design.mode === "block-grid" ? (
+              <>
+                <InchField label={design.blockSizeBasis === "cut" ? "Square, as cut" : "Square, after sewing"} value={design.blockSize} min={0.5} max={20} step={0.25} onChange={(blockSize) => setDesign({ blockSize }, "block")} />
+                <div className={styles.fieldLine}>
+                  <p>{composition.piecedPanelCount * design.rows * design.columns} squares. {inches(composition.blockCutSize)} cut becomes {inches(composition.blockFinishedSize)} sewn.</p>
+                  <button type="button" className={styles.textButton} onClick={() => setDesign({ blockSize: minimumSquareForGrid(plan, design) })}>Fit to panel</button>
+                </div>
+              </>
+            ) : null}
+            <div className={styles.patchColors}>
+              <span>Patch colors</span>
+              {fabrics.patches.map((color, index) => (
+                <input key={index} type="color" aria-label={`Patch color ${index + 1}`} value={color} onChange={(event) => setFabrics({ patches: fabrics.patches.map((old, i) => (i === index ? event.target.value : old)) }, `patch-${index}`)} />
+              ))}
+            </div>
+            <More title="Piecing details">
+              <Segmented label="Which panels are pieced" value={design.scope} options={[{ id: "both", label: "Both sides" }, { id: "front", label: "Front" }, { id: "back", label: "Back" }]} onChange={(scope) => setDesign({ scope })} />
+              {design.mode === "block-grid" ? (
+                <Segmented label="What the square size means" value={design.blockSizeBasis} options={[{ id: "cut", label: "Size I cut" }, { id: "finished", label: "Size after sewing" }]}
+                  onChange={(basis) => setDesign({ blockSizeBasis: basis, blockSize: basis === "cut" ? composition.blockCutSize : composition.blockFinishedSize })} />
+              ) : null}
+              <InchField label="Piecing seam" value={design.piecingAllowance} min={0.125} max={0.75} step={0.125} onChange={(piecingAllowance) => setDesign({ piecingAllowance }, "piecing")} />
+              <InchField label="Trim margin" hint="extra on every outside edge" value={design.trimMargin} min={0} max={2} step={0.125} onChange={(trimMargin) => setDesign({ trimMargin }, "trim")} />
+            </More>
+          </>
+        ) : null}
+        {tote ? (
+          <>
+            <Toggle label="Contrast bottom" detail="A second fabric wraps the base" checked={design.contrastEnabled} onChange={(contrastEnabled) => { setDesign({ contrastEnabled, contrastRise: Math.min(design.contrastRise, Math.max(1, Math.floor(plan.finishedHeight / 2))) }); if (contrastEnabled) setRole("contrast"); }} />
+            {design.contrastEnabled ? <InchField label="Height up the side" value={design.contrastRise} min={0.5} max={Math.max(1, plan.finishedHeight - 0.5)} step={0.5} slider onChange={(contrastRise) => setDesign({ contrastRise }, "rise")} /> : null}
+          </>
+        ) : null}
+      </Section>
+    </>
+  );
+}
+
+function ModeArt({ mode, colors, base }: { mode: OuterPanelDesign["mode"]; colors: string[]; base: string }) {
+  const cols = mode === "vertical-strips" || mode === "block-grid" ? 4 : 1;
+  const rows = mode === "horizontal-strips" || mode === "block-grid" ? 3 : 1;
+  return (
+    <svg viewBox="0 0 56 42" aria-hidden="true">
+      {Array.from({ length: rows * cols }, (_, index) => {
+        const row = Math.floor(index / cols), col = index % cols;
+        return <rect key={index} x={(col * 56) / cols} y={(row * 42) / rows} width={56 / cols} height={42 / rows} fill={mode === "solid" ? base : colors[(row * 2 + col) % colors.length]} />;
+      })}
+    </svg>
+  );
+}

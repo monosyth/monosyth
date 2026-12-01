@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { calculateBagPatternPlan, draftFromFinishedSize, type BagClosure } from "../src/lib/sewing/bag-pattern";
 import { calculateBoxyBagPlan, draftFromFinishedBoxyBag } from "../src/lib/sewing/boxy-bag";
-import { getBagModel, surfaceGeometry, floorGeometry, handleGeometry } from "../src/components/app/bag-outcome-preview/model-geometry";
+import { getBagModel, surfaceGeometry, floorGeometry, handleGeometry } from "../src/components/app/bag-preview/model-geometry";
 
 const options={handleMaterial:"webbing" as const,handleDrop:8,handleWidth:1.25,handleInset:3.5,handleAttachmentDepth:3,sideZipperLength:8,sideZipperSide:"right" as const,zipperGap:.25,recessDepth:1.5,recessEndGap:.5,recessEndStyle:"boxed" as const,recessNotch:.75};
 let checks=0;
