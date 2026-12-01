@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { formatInches } from "../src/lib/sewing/bag-pattern";
 import { bagHasHandles, boxyZipperOf, decodeBagStudioShare, encodeBagStudioShare, normalizeBagStudioSnapshot, parseBagStudioState, type BagStudioSnapshot } from "../src/lib/sewing/bag-studio-storage";
-import { MAX_PATCH_COLORS, MIN_PATCH_COLORS, patchIndex, resizePatches } from "../src/lib/sewing/patch-colors";
-import { calculateOuterPanelComposition, fitGridToPatch, fitPatchToGrid } from "../src/lib/sewing/panel-composition";
+import { MAX_PATCH_COLORS, MIN_PATCH_COLORS, patchAt, patchIndex, resizePatches, wholePatches } from "../src/lib/sewing/patch-colors";
+import { calculateOuterPanelComposition, fitGridToPatch, fitPatchToGrid, patchStarts, startEdges } from "../src/lib/sewing/panel-composition";
 import { defaultStudioSnapshot, starters } from "../src/components/app/bag-studio/constants";
 import { deriveBag, fabricNeeds, planFor, planText, shoppingList, yards } from "../src/components/app/bag-studio/derive";
 import { fieldInches, parseInches, pretty } from "../src/components/app/bag-studio/format";
 import { patternPageCount, patternPages, patternSvg } from "../src/components/app/bag-studio/print-pattern";
-import { cutLimits, roundCuts, setBoxyMethod, setCut, setFinished, setSeamAllowance, setTaper, sizeLimits } from "../src/components/app/bag-studio/sizing";
+import { coverWithPatches, cutLimits, roundCuts, setBoxyMethod, setCut, setFinished, setSeamAllowance, setTaper, sizeLimits } from "../src/components/app/bag-studio/sizing";
 
 let checks = 0;
 const yes = (value: unknown, message: string) => { assert.ok(value, message); checks += 1; };
@@ -112,7 +112,7 @@ for (const start of [defaultStudioSnapshot, dopp, { ...setBoxyMethod(dopp, "four
       const bag = { ...patchwork, fabrics: { ...patchwork.fabrics!, patches }, outerDesign: { ...patchwork.outerDesign, mode, scope, rows, columns } };
       const derived = deriveBag(bag), cut = derived.pieces.filter((piece) => piece.group === "patchwork");
       const total = cut.reduce((sum, piece) => sum + piece.quantity, 0);
-      const expected = derived.composition.cutPieces.filter((piece) => /square|strip/i.test(piece.name)).reduce((sum, piece) => sum + piece.quantity, 0);
+      const expected = derived.composition.cutPieces.filter((piece) => /patch|strip/i.test(piece.name)).reduce((sum, piece) => sum + piece.quantity, 0);
       yes(total === expected, `${mode} ${scope} ${count}: ${total} of ${expected} pieces listed`);
       yes(new Set(cut.map((piece) => piece.id)).size === cut.length, `${mode} ${count}: unique ids`);
       const needs = fabricNeeds(bag, derived).filter((need) => need.group === "patchwork");
@@ -121,7 +121,7 @@ for (const start of [defaultStudioSnapshot, dopp, { ...setBoxyMethod(dopp, "four
     }
   }
   const four = { ...patchwork, fabrics: { ...patchwork.fabrics!, patches: resizePatches(patchwork.fabrics!.patches, 4) } };
-  yes(deriveBag(four).pieces.filter((piece) => piece.group === "patchwork").map((piece) => `${piece.name} ${piece.quantity}`).join() === "Color 1 square 10,Color 2 square 10,Color 3 square 10,Color 4 square 10", "four colors split a 4 × 5 patchwork tote into 10 squares each");
+  yes([0, 1, 2, 3].every((patch) => deriveBag(four).pieces.filter((piece) => piece.patch === patch).reduce((sum, piece) => sum + piece.quantity, 0) === 10), "four colors split a 4 × 5 patchwork tote into 10 patches each");
   assert.deepEqual(resizePatches(["#111111", "#222222", "#333333"], 2), ["#111111", "#222222"]); checks += 1;
   yes(resizePatches(["#111111", "#222222"], 4).slice(0, 2).join() === "#111111,#222222", "adding keeps the colors there are");
 }
@@ -153,10 +153,11 @@ for (const seam of [0.25, 0.375, 0.5]) for (const inset of [0, 1]) {
     near(basis === "cut" ? composition.blockCutSize : composition.blockFinishedSize, w, `${label} width means what it says`);
     near(basis === "cut" ? composition.blockCutHeight : composition.blockFinishedHeight, h, `${label} height means what it says`);
     const cut = derived.pieces.filter((piece) => piece.group === "patchwork");
-    yes(cut.every((piece) => piece.width === composition.blockCutSize && piece.height === composition.blockCutHeight), `${label} cuts that size`);
-    yes(cut.every((piece) => piece.name.endsWith(w === h ? "square" : "patch") && piece.canRotate === (w === h)), `${label} keeps its direction on the fabric`);
+    yes(cut.every((piece) => piece.width <= composition.blockCutSize + 1e-6 && piece.height <= composition.blockCutHeight + 1e-6 && piece.width > 0.5 && piece.height > 0.5), `${label} cuts that size or smaller`);
+    yes(cut.filter((piece) => / (square|patch)$/.test(piece.name) && !/narrow|short|corner/.test(piece.name)).every((piece) => piece.width === composition.blockCutSize && piece.height === composition.blockCutHeight && piece.name.endsWith(w === h ? "square" : "patch")), `${label} cuts whole ones whole`);
+    yes(cut.every((piece) => piece.canRotate === (w === h)), `${label} keeps its direction on the fabric`);
     const text = derived.steps.flatMap((step) => step.body).join(" ");
-    yes(text.includes(w === h ? "squares into" : "patches into") && !text.includes("NaN"), `${label} reads correctly in the steps`);
+    yes(/(squares|patches)( and the smaller outside patches)? into/.test(text) && text.includes(w === h ? "squares" : "patches") && !text.includes("NaN"), `${label} reads correctly in the steps`);
     const fit = { ...bag.outerDesign, ...fitPatchToGrid(plan, bag.outerDesign) };
     yes(calculateOuterPanelComposition(plan, fit).valid, `${label} can be sized to fit its grid`);
     yes(fit.blockHeight !== undefined, `${label} keeps its own height`);
@@ -174,24 +175,64 @@ for (const seam of [0.25, 0.375, 0.5]) for (const inset of [0, 1]) {
   const old = calculateOuterPanelComposition(planFor(patchwork), patchwork.outerDesign);
   yes(old.blockCutSize === old.blockCutHeight && old.valid, "older patchwork stays square");
 
-  // The color shown at each spot is the color of the patch that really lands there after center trimming.
-  for (const [rows, columns, w, h] of [[4, 4, 12, 12], [4, 5, 5, 4.5], [6, 8, 3, 4.5], [10, 10, 4, 4], [9, 7, 6, 2.5], [24, 24, 2, 2]]) {
-    const design = { ...patchwork.outerDesign, rows, columns, blockSize: w, blockHeight: h };
-    for (const start of [patchwork, setFinished(patchwork, { width: 5, height: 6, depth: 2 })]) {
-      const c = calculateOuterPanelComposition(planFor(start), design);
-      const shown = (seams: number[], target: number, hidden: number, finished: number, crop: number, count: number) => {
-        const edges = [0, ...seams, target];
-        edges.slice(0, -1).forEach((edge, index) => {
-          const middle = (edge + edges[index + 1]) / 2 + crop - design.piecingAllowance;
-          const really = Math.min(count - 1, Math.max(0, Math.floor(middle / finished)));
-          yes(really === index + hidden, `${rows} × ${columns} of ${w} × ${h}: spot ${index} shows patch ${index + hidden}, really ${really}`);
-        });
-      };
-      if (!c.valid) continue;
-      shown(c.columnSeams, c.targetWidth, c.hiddenColumns, c.blockFinishedSize, (c.sewnWidth - c.targetWidth) / 2, columns);
-      shown(c.rowSeams, c.upperCutHeight, c.hiddenRows, c.blockFinishedHeight, (c.sewnHeight - c.upperCutHeight) / 2, rows);
+  // Wherever the patchwork starts, the cut pieces sew up into the panel that is drawn, color by color.
+  for (const body of [patchwork, setFinished(patchwork, { width: 16, height: 14, depth: 4 }), setFinished(patchwork, { width: 5, height: 6, depth: 2 }), setSeamAllowance(patchwork, 0.5), setSeamAllowance(patchwork, 0.125), { ...patchwork, outerDesign: { ...patchwork.outerDesign, contrastEnabled: true } }, { ...dopp, outerDesign: patchwork.outerDesign }, { ...dopp, boxyBoxingMethod: "four-corner-cut" as const, boxyZipper: "top" as const, outerDesign: patchwork.outerDesign }])
+    for (const [w, h] of [[5, 5], [3, 4.5], [8, 8], [2.5, 2.5], [6.25, 3], [10, 10]]) for (const trimMargin of [0, 0.25, 0.5]) for (const patchFit of [undefined, true]) for (const patchStart of patchStarts) {
+      const sized = coverWithPatches({ ...body, outerDesign: { ...body.outerDesign, blockSize: w, blockHeight: w === h ? undefined : h, trimMargin, patchStart, patchFit: undefined } });
+      for (const extra of patchFit ? [0] : [0, 3]) {
+        const bag = { ...sized, outerDesign: { ...sized.outerDesign, patchFit, rows: Math.min(24, sized.outerDesign.rows + extra), columns: Math.min(24, sized.outerDesign.columns + extra) } };
+        const { composition: c, plan, pieces, steps } = deriveBag(bag), p = c.design.piecingAllowance, n = bag.fabrics!.patches.length;
+        const label = `${bag.bodyRecipe} ${w} × ${h} ${patchStart} margin ${trimMargin} extra ${extra}${patchFit ? " fit" : ""}`;
+        if (sized.outerDesign.rows >= 24 || sized.outerDesign.columns >= 24) continue;
+        yes(c.valid, `${label} is valid: ${c.warnings.join(" ")}`);
+        const whole = startEdges(patchStart);
+        for (const [cuts, seams, block, target, crop, sewn] of [[c.columnCuts, c.columnSeams, c.blockCutSize, c.targetWidth, c.cropLeft, c.sewnWidth], [c.rowCuts, c.rowSeams, c.blockCutHeight, c.upperCutHeight, c.cropTop, c.sewnHeight]] as const) {
+          yes(cuts.length === seams.length + 1, `${label}: a cut for every patch that shows`);
+          let at = -crop;
+          cuts.forEach((cut, index) => {
+            yes(cut <= block + 1e-6 && cut > p, `${label}: a patch comes out of a whole one`);
+            at += cut;
+            if (index < seams.length) { near(at - p, seams[index], `${label}: seam ${index} falls where it is drawn`); at -= p * 2; }
+          });
+          near(at + crop, sewn, `${label}: sewn size`);
+          yes(crop > -1e-6 && sewn - crop - target > -1e-6, `${label}: sewn patchwork reaches every edge of the panel`);
+          yes(cuts.slice(1, -1).every((cut) => Math.abs(cut - block) < 1e-6), `${label}: only outside patches are cut down`);
+          if (patchFit) yes(cuts.every((cut) => Math.abs(cut - block) < 1e-6) && sewn - target <= Math.max(0.5, cuts.length / 16) + 1e-6 && seams.length + 1 === (block === c.blockCutSize && target === c.targetWidth ? c.design.columns : c.design.rows), `${label}: fitted patches are all one size with no real waste`);
+        }
+        if (!patchFit && whole.across && c.columnSeams.length) near(whole.across === "left" ? c.columnCuts[0] : c.columnCuts.at(-1)!, c.blockCutSize, `${label}: whole patch where it starts across`);
+        if (!patchFit && whole.down && c.rowSeams.length) near(whole.down === "top" ? c.rowCuts[0] : c.rowCuts.at(-1)!, c.blockCutHeight, `${label}: whole patch where it starts down`);
+        if (!patchFit && whole.across && plan.seamAllowance <= p + 1e-6 && c.columnSeams.length) near(whole.across === "left" ? c.columnSeams[0] - plan.seamAllowance : c.targetWidth - plan.seamAllowance - c.columnSeams.at(-1)!, c.blockFinishedSize, `${label}: the first patch shows whole on the bag`);
+        if (whole.down && whole.across && !extra) yes(patchAt(c, whole.down === "top" ? 0 : c.rowCuts.length - 1, whole.across === "left" ? 0 : c.columnCuts.length - 1, n) === 0, `${label}: color 1 goes where it starts`);
+        c.rowCuts.forEach((_, row) => c.columnCuts.forEach((__, col) => {
+          if (col) yes(patchAt(c, row, col, n) !== patchAt(c, row, col - 1, n), `${label}: neighbors across differ`);
+          if (row) yes(patchAt(c, row, col, n) !== patchAt(c, row - 1, col, n), `${label}: neighbors down differ`);
+        }));
+        const cut = pieces.filter((piece) => piece.group === "patchwork");
+        yes(cut.reduce((sum, piece) => sum + piece.quantity, 0) === c.columnCuts.length * c.rowCuts.length * c.piecedPanelCount, `${label}: one piece for every patch`);
+        yes(new Set(cut.map((piece) => piece.id)).size === cut.length, `${label}: every line of the cut list is its own`);
+        const squares = wholePatches(c, n);
+        for (let patch = 0; patch < n; patch += 1) {
+          const mine = cut.filter((piece) => piece.patch === patch), area = mine.reduce((sum, piece) => sum + piece.quantity * piece.width * piece.height, 0), count = mine.reduce((sum, piece) => sum + piece.quantity, 0);
+          yes(squares[patch] >= area / (c.blockCutSize * c.blockCutHeight) - 1e-6 && squares[patch] <= count, `${label}: ${squares[patch]} squares for color ${patch + 1}`);
+        }
+        const text = steps.flatMap((step) => step.body).join(" ");
+        yes(text.includes(`into ${c.rowCuts.length} rows of ${c.columnCuts.length}`) && !/NaN|undefined/.test(text), `${label}: the steps agree`);
+        const saved = normalizeBagStudioSnapshot(JSON.parse(JSON.stringify(bag)), defaultStudioSnapshot).outerDesign;
+        yes(saved.patchStart === patchStart && saved.patchFit === patchFit, `${label}: saved`);
+      }
     }
+  yes(!("patchStart" in normalizeBagStudioSnapshot({ ...patchwork, outerDesign: { ...patchwork.outerDesign, patchStart: "sideways" } }, defaultStudioSnapshot).outerDesign), "a broken start is dropped");
+  const sizedStep = (patchStart: (typeof patchStarts)[number]) => coverWithPatches({ ...patchwork, outerDesign: { ...patchwork.outerDesign, patchStart, blockSize: 5 } });
+  const fitted = { ...patchwork, outerDesign: { ...patchwork.outerDesign, patchFit: true, rows: 4, columns: 5 } }, wider = setFinished(fitted, { width: 18 });
+  yes(wider.outerDesign.columns === 5 && wider.outerDesign.rows === 4 && deriveBag(wider).composition.blockCutSize > deriveBag(fitted).composition.blockCutSize, "fitted patches grow with the bag and keep their rows and columns");
+  for (const [change, rows, columns] of [[{ width: 3, height: 6, depth: 1 }, 4, 24], [{ width: 6, height: 3, depth: 1 }, 24, 4]] as const) {
+    const tiny = setFinished({ ...fitted, outerDesign: { ...fitted.outerDesign, rows, columns, patchStart: "top-left" } }, change);
+    yes(!deriveBag(tiny).ready && tiny.outerDesign.columns === columns, "patches too small to sew are refused, not dropped");
   }
+  yes(deriveBag(sizedStep("bottom-left")).steps.every((step) => !step.body.join(" ").includes("first row")), "trimming never depends on which row is first");
+  yes(deriveBag(sizedStep("top-left")).steps.some((step) => step.body.join(" ").includes("squares and the smaller outside patches into")), "the joining step names the smaller patches");
+  const middle = coverWithPatches({ ...patchwork, outerDesign: { ...patchwork.outerDesign, patchStart: "top-middle" } });
+  yes(middle.outerDesign.columns % 2 === 1, "a middle start has a patch in the middle");
   const chosen = { ...patchwork, basis: "cut" as const, outerDesign: { ...patchwork.outerDesign, rows: 9, columns: 9 } };
   const nudged = setCut(chosen, "cornerCut", planFor(chosen).cornerCut + 0.25);
   yes(nudged.outerDesign.rows === 9 && nudged.outerDesign.columns === 9, "a corner change leaves chosen rows and columns alone");

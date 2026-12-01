@@ -4,7 +4,7 @@ import type {
   BagClosure,
   BagPatternDraft,
 } from "@/lib/sewing/bag-pattern";
-import type { OuterPanelDesign } from "@/lib/sewing/panel-composition";
+import { patchStarts, type OuterPanelDesign, type PatchStart } from "@/lib/sewing/panel-composition";
 import type { HandleMaterial } from "@/lib/sewing/tote-handle";
 import { normalizeFabrics, type BagFabrics } from "@/lib/sewing/fabric-look";
 
@@ -364,6 +364,8 @@ export function normalizeBagStudioSnapshot(
         outerDesign.blockSize,
         fallback.outerDesign.blockSize,
       ),
+      ...(outerDesign.patchFit === true ? { patchFit: true } : {}),
+      ...(patchStarts.some((start) => start === outerDesign.patchStart) ? { patchStart: outerDesign.patchStart as PatchStart } : {}),
       ...(typeof outerDesign.blockHeight === "number" && Number.isFinite(outerDesign.blockHeight) ? { blockHeight: outerDesign.blockHeight } : {}),
       blockSizeBasis: enumValue(
         outerDesign.blockSizeBasis,

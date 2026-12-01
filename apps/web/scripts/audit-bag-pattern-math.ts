@@ -170,10 +170,10 @@ const grid = calculateOuterPanelComposition(plan, {
 });
 near(grid.blockCutSize, 5, "cut square remains five inches");
 near(grid.blockFinishedSize, 4.5, "quarter-inch seams finish at 4.5 inches");
-near(grid.sewnWidth, 23, "five-column sewn slab width");
-near(grid.sewnHeight, 18.5, "four-row sewn slab height");
-near(grid.trimWidth, 4.5, "centered horizontal trim total");
-near(grid.trimHeight, 4, "centered vertical trim total");
+near(grid.sewnWidth, 19, "five-column sewn slab width, edge patches cut to size");
+near(grid.sewnHeight, 15, "four-row sewn slab height, edge patches cut to size");
+near(grid.trimWidth, 0.5, "centered horizontal trim total");
+near(grid.trimHeight, 0.5, "centered vertical trim total");
 yes(grid.columnSeams.length === 4, "all four visible column seams retained");
 yes(grid.rowSeams.length === 3, "all three visible row seams retained");
 grid.columnSeams.slice(1).forEach((seam, index) =>
@@ -182,7 +182,8 @@ grid.columnSeams.slice(1).forEach((seam, index) =>
 grid.rowSeams.slice(1).forEach((seam, index) =>
   near(seam - grid.rowSeams[index], 4.5, "row seam spacing"),
 );
-yes(grid.cutPieces[0]?.quantity === 40, "two 4 × 5 faces need 40 squares");
+yes(grid.cutPieces.reduce((sum, piece) => sum + piece.quantity, 0) === 40, "two 4 × 5 faces need 40 patches");
+yes(grid.cutPieces[0]?.quantity === 12, "only the patches inside the outer ring are whole");
 yes(grid.valid, "default 4 × 5 grid covers the target panels");
 
 const precutGrid = calculateOuterPanelComposition(plan, {
@@ -243,7 +244,7 @@ const capped = calculateOuterPanelComposition(plan, {
   columns: 999,
 });
 yes(capped.design.rows === 24 && capped.design.columns === 24, "piece counts cap at 24 per direction");
-yes(capped.cutPieces[0]?.quantity === 1152, "capped two-face grid produces bounded quantity");
+yes(capped.cutPieces.reduce((sum, piece) => sum + piece.quantity, 0) <= 1152, "capped two-face grid produces bounded quantity");
 
 const handle = calculateToteHandlePlan(plan, {
   handleMaterial: "webbing",

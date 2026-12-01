@@ -2,7 +2,7 @@ import { calculateInterfacingPlan, calculatePocketPlan, type BagPatternPlan } fr
 import { boxyEndNotch, calculateBoxyBagKit } from "@/lib/sewing/boxy-bag";
 import type { OuterPanelComposition, OuterPanelDesign } from "@/lib/sewing/panel-composition";
 import { defaultFabrics } from "@/lib/sewing/fabric-look";
-import { patchPieces } from "@/lib/sewing/patch-colors";
+import { patchPieces, wholePatches } from "@/lib/sewing/patch-colors";
 import { calculateRecessedZipperKit, recessedPanelFinishedLength } from "@/lib/sewing/recessed-zipper";
 import { zipperGussetStripLength } from "@/lib/sewing/zipper-gusset";
 import { standingTopRimWidth, type ToteHandlePlan } from "@/lib/sewing/tote-handle";
@@ -58,12 +58,19 @@ export function getCutPieces(
         : `Cut a ${corners} square from all four corners.`;
 
   const colors = (snapshot.fabrics ?? defaultFabrics).patches.length;
-  for (const piece of patchPieces(composition, colors)) {
+  const patches = patchPieces(composition, colors), whole = wholePatches(composition, colors);
+  const squares = Math.abs(composition.blockCutSize - composition.blockCutHeight) < 0.001;
+  const block = squares ? inches(composition.blockCutSize) : `${inches(composition.blockCutSize)} × ${inches(composition.blockCutHeight)}`;
+  for (const [index, piece] of patches.entries()) {
+    const mixed = patches.some((other) => other.patch === piece.patch && other !== piece);
+    const first = patches.findIndex((other) => other.patch === piece.patch) === index;
+    const total = mixed && first ? ` Everything in this color comes from ${whole[piece.patch]} ${squares ? "square" : "patch"}${whole[piece.patch] === 1 ? "" : squares ? "s" : "es"} of ${block}.` : "";
     add({
-      group: "patchwork", patch: piece.patch, name: `Color ${piece.patch + 1} ${piece.kind}`,
-      quantity: piece.quantity, width: piece.width, height: piece.height, canRotate: piece.kind === "square",
+      group: "patchwork", patch: piece.patch, name: `Color ${piece.patch + 1} ${piece.kind}${patches.findIndex((other) => other.patch === piece.patch && other.kind === piece.kind) < index ? " B" : ""}`,
+      quantity: piece.quantity, width: piece.width, height: piece.height, canRotate: piece.kind.endsWith("strip") ? false : squares,
       note: piece.kind === "square" || piece.kind === "patch"
-        ? `Sews down to ${inches(composition.blockFinishedSize)} × ${inches(composition.blockFinishedHeight)} inside the grid.${piece.kind === "patch" ? " Width first, then height." : ""}`
+        ? `Sews down to ${inches(composition.blockFinishedSize)} × ${inches(composition.blockFinishedHeight)} inside the grid.${piece.kind === "patch" ? " Width first, then height." : ""}${total}`
+        : piece.kind.endsWith("patch") ? `${piece.kind === "corner patch" ? "For the corners" : piece.kind === "narrow patch" ? "For the sides" : "For the top or bottom row"}. Width first, then height.${total}`
         : piece.kind === "edge strip" ? "Outside strip. Seam and trim margin included." : "Seams included on both long edges.",
     });
   }

@@ -15,7 +15,7 @@ import type {
   BagStudioClosureOptions,
 } from "@/lib/sewing/bag-studio-storage";
 import { calculateFrenchCornerPlan } from "@/lib/sewing/corner-construction";
-import type { OuterPanelComposition } from "@/lib/sewing/panel-composition";
+import { smallPatchPlaces, trimInstructions, type OuterPanelComposition } from "@/lib/sewing/panel-composition";
 import { calculateRecessedZipperKit } from "@/lib/sewing/recessed-zipper";
 import { zipperGussetStripLength } from "@/lib/sewing/zipper-gusset";
 import {
@@ -89,7 +89,7 @@ function scopeText(scope: OuterPanelComposition["design"]["scope"]): string {
   return "both outer panels";
 }
 
-function buildPieceStep(composition: OuterPanelComposition): SewStep {
+function buildPieceStep(plan: BagPatternPlan, composition: OuterPanelComposition): SewStep {
   const { design } = composition;
   const allowance = fmt(design.piecingAllowance);
   const body: string[] = [];
@@ -110,10 +110,11 @@ function buildPieceStep(composition: OuterPanelComposition): SewStep {
     );
   } else if (design.mode === "block-grid") {
     body.push(
-      `Join ${Math.abs(composition.blockCutSize - composition.blockCutHeight) < 0.001 ? `${fmt(composition.blockCutSize)} squares` : `${dims(composition.blockCutSize, composition.blockCutHeight)} patches`} into ${design.rows} rows of ${design.columns} with ${allowance} seams for ${scopeText(design.scope)}, then sew the rows together.`,
+      `Join ${Math.abs(composition.blockCutSize - composition.blockCutHeight) < 0.001 ? `${fmt(composition.blockCutSize)} squares` : `${dims(composition.blockCutSize, composition.blockCutHeight)} patches`}${smallPatchPlaces(composition) ? " and the smaller outside patches" : ""} into ${composition.rowCuts.length} rows of ${composition.columnCuts.length} with ${allowance} seams for ${scopeText(design.scope)}, then sew the rows together.`,
+      ...[smallPatchPlaces(composition)].filter(Boolean),
     );
     body.push(
-      `Press the grid flat and center-trim each slab to ${dims(composition.targetWidth, composition.upperCutHeight)}.`,
+      `Press the grid flat. ${trimInstructions(plan, composition).join(" ")}`,
     );
   }
 
@@ -432,7 +433,7 @@ function buildToteGuide(input: SewGuideInput): SewStep[] {
   steps.push(buildToteCutStep(input));
 
   if (hasPiecing(composition)) {
-    steps.push(buildPieceStep(composition));
+    steps.push(buildPieceStep(plan, composition));
   }
 
   if (structureFeel !== "draped") {
@@ -1029,7 +1030,7 @@ function buildFrenchBoxyGuide(input: SewGuideInput): SewStep[] {
   steps.push(buildBoxyCutStep(input));
 
   if (hasPiecing(composition)) {
-    steps.push(buildPieceStep(composition));
+    steps.push(buildPieceStep(plan, composition));
   }
 
   if (structureFeel !== "draped") {
@@ -1200,7 +1201,7 @@ function buildFourCornerCutBoxyGuide(input: SewGuideInput): SewStep[] {
   steps.push(buildBoxyCutStep(input));
 
   if (hasPiecing(composition)) {
-    steps.push(buildPieceStep(composition));
+    steps.push(buildPieceStep(plan, composition));
   }
 
   if (structureFeel !== "draped") {
@@ -1371,7 +1372,7 @@ function buildHalfwayCutBoxyGuide(input: SewGuideInput): SewStep[] {
   const hasCarryStrap = boxyHandleStyle === "side-handle" || boxyHandleStyle === "both";
   const steps: SewStep[] = [buildBoxyCutStep(input)];
 
-  if (hasPiecing(composition)) steps.push(buildPieceStep(composition));
+  if (hasPiecing(composition)) steps.push(buildPieceStep(plan, composition));
   if (structureFeel !== "draped") steps.push(buildInterfaceStep(plan, structureFeel));
 
   steps.push({

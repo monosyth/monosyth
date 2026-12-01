@@ -259,6 +259,18 @@
 .swatchAdd { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border: 1.5px dashed rgba(30, 27, 22, 0.35); border-radius: 0.6rem; font-size: 1.4rem; color: var(--muted); }
 .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
 .modes svg { display: block; width: 100%; border-radius: 0.5rem; }
+.startPicker { display: grid; gap: 0.5rem; }
+.startPicker > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+.startPicker button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; min-height: 3.25rem; padding: 0.35rem 0.6rem 0.35rem 0.4rem; border: 1px solid var(--line); border-radius: 0.8rem; background: none; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.startPicker button:hover { border-color: var(--ink); }
+.startPicker button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-wash); box-shadow: inset 0 0 0 1px var(--teal); }
+.startPicker button[data-start="center"] { grid-column: 2; }
+.startPicker button[data-start="bottom-left"] { grid-column: 1; }
+.startPicker button b { font-weight: 500; color: var(--muted); }
+.startPicker button[data-best] b { font-weight: 700; color: var(--teal-deep); }
+.startPicker svg { display: block; width: 100%; height: 2.5rem; border-radius: 0.3rem; }
+.startPicker p { color: var(--muted); font-size: 0.9375rem; }
+.startPicker p strong { color: var(--ink); font-weight: 600; }
 .colorRow { display: flex; flex-wrap: wrap; gap: 0.6rem 1.4rem; }
 .colorRow label { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9375rem; font-weight: 500; }
 .app input[type="color"] { width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
