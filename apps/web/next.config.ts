@@ -71,6 +71,10 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [{
+      // Named by their contents, so a changed font always has a new address.
+      source: "/fonts/:file*.woff2",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    }, {
       source: "/dallas-and-scott/:path*",
       headers: [
         { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, noimageindex" },

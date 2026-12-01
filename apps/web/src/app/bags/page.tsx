@@ -1,21 +1,28 @@
 import type { Metadata } from "next";
-import { Inter, Inter_Tight } from "next/font/google";
 
+import { FontPreloads, interFonts } from "@/fonts";
+import "@/fonts/inter.css";
 import { BagPatternStudio } from "@/components/app/bag-studio";
 
-const interTight = Inter_Tight({ variable: "--font-inter-tight", subsets: ["latin"], weight: ["600"] });
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["400", "500", "600"] });
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://monosyth.com";
+const description = "Design a bag, see it in 3D, then get the pattern, cutting layout and sewing steps.";
+const preview = { url: "/brand/bag-studio-social-v1.jpg", width: 1200, height: 630, alt: "Bag studio: a patchwork tote, a boxy zip bag and a project pouch" };
 
+// Search engines are kept out here, not in robots.txt, which would also stop Messenger from reading the preview.
 export const metadata: Metadata = {
   title: "Bag studio | Monosyth",
-  description: "Design a bag, see it in 3D, then get the pattern, cutting layout and sewing steps.",
+  description,
   robots: { index: false, follow: false },
   referrer: "no-referrer",
+  alternates: { canonical: `${siteUrl}/bags` },
+  openGraph: { title: "Bag studio", description, url: `${siteUrl}/bags`, siteName: "Monosyth", type: "website", images: [preview] },
+  twitter: { card: "summary_large_image", title: "Bag studio", description, images: [preview] },
 };
 
 export default function BagsPage() {
   return (
-    <div className={`${interTight.variable} ${inter.variable}`}>
+    <div className={interFonts}>
+      <FontPreloads set="inter" />
       <BagPatternStudio />
     </div>
   );

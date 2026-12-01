@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createBagHandlers, type BagBackend, type Claims } from "../src/lib/bags/http";
 import { MAX_BODY_BYTES, MAX_LIVE_BAGS, cleanBag, validId, type BagChange, type BagItem } from "../src/lib/bags/model";
+import { escapeHref, inAppBrowser } from "../src/lib/bags/in-app";
 import { canonicalEmail, findPerson, validEmail, type Person } from "../src/lib/bags/people";
 import { emptyMeta, mergeBag, outgoing, receive, same, sameBag, syncOnce, type SyncAccount, type SyncDevice, type SyncMeta } from "../src/lib/bags/sync";
 import type { SavedBagDesign } from "../src/lib/sewing/bag-studio-storage";
@@ -352,4 +353,26 @@ test("a server fault says the bags are safe and leaks nothing", async () => {
   const response = await broken.feed(ask()); console.error = log;
   assert.equal(response.status, 503); assert.ok(!(await response.text()).includes("secret"));
   assert.ok(handlers);
+});
+
+test("links opened inside chat apps are sent to a real browser, and real browsers are left alone", () => {
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const pixel = "Mozilla/5.0 (Linux; Android 16; Pixel 10";
+  const cases: [string, "ios" | "android" | null][] = [
+    [`${iphone} Mobile/15E148 [FBAN/MessengerForiOS;FBAV/530.0;FBDV/iPhone17,1]`, "ios"],
+    [`${iphone} Mobile/15E148 Instagram 400.0.0.1`, "ios"],
+    [`${iphone} Mobile/15E148`, "ios"],
+    [`${iphone} Version/19.1 Mobile/15E148 Safari/604.1`, null],
+    [`${iphone} CriOS/142.0 Mobile/15E148 Safari/604.1`, null],
+    [`${pixel}; wv) AppleWebKit/537.36 Version/4.0 Chrome/142.0 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/530.0;]`, "android"],
+    [`${pixel}; wv) AppleWebKit/537.36 Chrome/142.0 Mobile Safari/537.36`, "android"],
+    [`${pixel}) AppleWebKit/537.36 Chrome/142.0 Mobile Safari/537.36`, null],
+    [`${pixel}) AppleWebKit/537.36 SamsungBrowser/29.0 Chrome/136.0 Mobile Safari/537.36`, null],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/19.1 Safari/605.1.15", null],
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/142.0 Safari/537.36", null],
+  ];
+  for (const [agent, expected] of cases) assert.equal(inAppBrowser(agent), expected, agent);
+  assert.equal(escapeHref("ios", "https://monosyth.com/bags#bag=abc"), "x-safari-https://monosyth.com/bags#bag=abc");
+  const intent = escapeHref("android", "https://monosyth.com/bags#bag=abc");
+  assert.ok(intent.startsWith("intent://monosyth.com/bags#Intent;scheme=https;") && intent.includes(encodeURIComponent("https://monosyth.com/bags#bag=abc")));
 });

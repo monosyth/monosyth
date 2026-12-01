@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { getBagAuth } from "@/lib/bags/auth";
 import { BagRequestError, createBagClient } from "@/lib/bags/client";
+import { escapeHref, inAppBrowser } from "@/lib/bags/in-app";
 import { clearDevice, readAccess, readMeta, writeAccess, type Access } from "@/lib/bags/local";
 import { getGoogleProvider } from "@/lib/firebase/client";
 import { BagWorkspace } from "./workspace";
@@ -32,6 +33,7 @@ export function BagPatternStudio() {
   const studio = useAuth();
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState(false);
+  const [anyway, setAnyway] = useState(false);
   const user = member ?? (studio.status === "signed_in" ? studio.user : null);
   const settled = member !== undefined && (Boolean(member) || studio.status !== "loading");
 
@@ -52,12 +54,32 @@ export function BagPatternStudio() {
   }
 
   if (!settled) return <main className={styles.gate}><p role="status">Opening the bag studio…</p></main>;
+  const trapped = user || anyway ? null : inAppBrowser(window.navigator.userAgent);
+  if (trapped) return <OpenElsewhere kind={trapped} onAnyway={() => setAnyway(true)} />;
   if (user) return <Account key={user.uid} user={user} member={Boolean(member)} />;
   return (
     <Welcome title="Bag studio" message={message}>
       <p>Design a bag, see it in 3D, then get the pattern, the cutting layout and every sewing step.</p>
       <button type="button" className={styles.primary} disabled={working} onClick={() => void signIn()}>{working ? "Opening Google…" : "Sign in with Google"}</button>
       <small>By invitation. Your bags are saved to your account, so they are there on your phone, tablet and computer.</small>
+    </Welcome>
+  );
+}
+
+/** For a link opened inside Messenger or Instagram, where Google will not sign anyone in. */
+function OpenElsewhere({ kind, onAnyway }: { kind: "ios" | "android"; onAnyway: () => void }) {
+  const [copied, setCopied] = useState("");
+  const browser = kind === "ios" ? "Safari" : "Chrome";
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(window.location.href); setCopied("Link copied. Paste it into your browser."); } catch { setCopied("Copying was blocked. The address is monosyth.com/bags."); }
+  };
+  return (
+    <Welcome title={`Open in ${browser}`}>
+      <p>This link opened inside another app, and Google does not allow signing in there. Open it in {browser} to use the bag studio.</p>
+      <a href={escapeHref(kind, window.location.href)} className={styles.primary}>Open in {browser}</a>
+      <button type="button" className={styles.quiet} onClick={() => void copy()}>Copy link</button>
+      <p role="status">{copied || (kind === "ios" ? "If nothing happens, tap the ••• or the compass in this window, then choose Open in browser." : "If nothing happens, tap the ⋮ at the top of this window, then choose Open in Chrome.")}</p>
+      <button type="button" className={styles.textButton} onClick={onAnyway}>Try here anyway</button>
     </Welcome>
   );
 }

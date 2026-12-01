@@ -1,21 +1,10 @@
 import type { Metadata } from "next";
-import { Inter, Inter_Tight } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 
+import { FontPreloads, interFonts } from "@/fonts";
+import "@/fonts/inter.css";
 import styles from "./page.module.css";
-
-const interTight = Inter_Tight({
-  variable: "--font-inter-tight",
-  subsets: ["latin"],
-  weight: ["600"],
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-});
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ?? "https://monosyth.com";
@@ -329,7 +318,8 @@ function ProductCard({ product }: { product: Product }) {
 
 export default function Home() {
   return (
-    <main className={`${styles.page} ${interTight.variable} ${inter.variable}`}>
+    <main className={`${styles.page} ${interFonts}`}>
+      <FontPreloads set="inter" />
       <a className={styles.skipLink} href="#main-content">
         Skip to main content
       </a>
