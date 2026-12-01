@@ -61,6 +61,22 @@ extension of the personal journal workflow to Scott's own company business.
   sessions. It does not authorize background monitoring, scheduled reminders,
   filings, payments, deployments, or messaging other chats.
 
+## Terra reviews changes
+
+Scott asked that Terra (Codex, currently `gpt-6.1-terra`, high reasoning) review work before it ships. This is a standing
+request: agents may start this review without asking again.
+
+- When: after the change is built and its checks pass, and before pushing to `main`. Trivial edits, such as a typo or a
+  documentation line, do not need one.
+- How: one narrow, read-only task for each area. Name the exact files, or give it a diff and page images, and ask for
+  reproducible findings with a fix. Keep it off journals, servers and live services. Broad briefs make Codex loop, so
+  split them, and do not relaunch a task that loops.
+- For anything drawn, printed or sewn, give Terra rendered images as well as code. Ask it to check that the words,
+  drawings and measurements agree.
+- After: verify each finding, fix the real ones, rerun the checks, then push. A large fix gets one fresh review. Say in
+  the report what Terra found, what was fixed and what was not.
+- If Terra is unavailable, say so and ask Scott. Do not quietly use another model or skip it.
+
 ## Standing design and copy preference
 
 Scott does not want decorative terminal periods after standalone words, short

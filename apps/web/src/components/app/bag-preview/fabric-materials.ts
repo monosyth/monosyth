@@ -142,7 +142,7 @@ export function createPanelTexture(plan: BagPatternPlan, composition: OuterPanel
     const cols = [0, ...composition.columnSeams, composition.targetWidth];
     const rows = [0, ...composition.rowSeams, composition.upperCutHeight];
     for (let row = 0; row < rows.length - 1; row++) for (let col = 0; col < cols.length - 1; col++) {
-      const color = fabrics.patches[patchIndex(composition.design.mode, row, col, fabrics.patches.length)];
+      const color = fabrics.patches[patchIndex(composition.design.mode, row + composition.hiddenRows, col + composition.hiddenColumns, fabrics.patches.length)];
       fillPrint(ctx, { print: "linen", color, accent: shade(color, -0.28), scale: 1 }, perInch, photos,
         cols[col] * perInch, rows[row] * perInch, (cols[col + 1] - cols[col]) * perInch + 1, (rows[row + 1] - rows[row]) * perInch + 1);
     }

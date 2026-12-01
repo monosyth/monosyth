@@ -126,6 +126,15 @@ for (const start of [defaultStudioSnapshot, dopp, { ...setBoxyMethod(dopp, "four
   yes(resizePatches(["#111111", "#222222"], 4).slice(0, 2).join() === "#111111,#222222", "adding keeps the colors there are");
 }
 
+// Pouch tabs: zipper, less a quarter inch under each tab, plus an inch of tab at each end, spans the panel.
+for (const seam of [0.25, 0.375, 0.5]) for (const inset of [0, 1]) {
+  const pouch = setTaper(setSeamAllowance(starters.find((item) => item.id === "project")!.snapshot, seam), "left", inset);
+  const { plan, steps } = deriveBag(pouch), tabs = steps.find((step) => step.kind === "zipper-tabs")!;
+  const trimmed = plan.topCutWidth - 1.5;
+  yes(tabs.body.join(" ").includes(`Trim the zipper to ${formatInches(trimmed)} long`) && tabs.checkpoint!.includes(formatInches(plan.topCutWidth)), "tab step and check agree");
+  near(trimmed - 0.5 + 2, plan.topCutWidth, "tabbed zipper is as wide as the panels");
+}
+
 // Patches of any width and height: the grid covers the panel, and the pieces, steps and notes agree.
 {
   const patchwork = starters.find((item) => item.id === "patchwork")!.snapshot;
@@ -164,6 +173,29 @@ for (const start of [defaultStudioSnapshot, dopp, { ...setBoxyMethod(dopp, "four
   yes(deriveBag(setSeamAllowance(patchwork, 0.5)).composition.valid, "a wider seam is still covered");
   const old = calculateOuterPanelComposition(planFor(patchwork), patchwork.outerDesign);
   yes(old.blockCutSize === old.blockCutHeight && old.valid, "older patchwork stays square");
+
+  // The color shown at each spot is the color of the patch that really lands there after center trimming.
+  for (const [rows, columns, w, h] of [[4, 4, 12, 12], [4, 5, 5, 4.5], [6, 8, 3, 4.5], [10, 10, 4, 4], [9, 7, 6, 2.5], [24, 24, 2, 2]]) {
+    const design = { ...patchwork.outerDesign, rows, columns, blockSize: w, blockHeight: h };
+    for (const start of [patchwork, setFinished(patchwork, { width: 5, height: 6, depth: 2 })]) {
+      const c = calculateOuterPanelComposition(planFor(start), design);
+      const shown = (seams: number[], target: number, hidden: number, finished: number, crop: number, count: number) => {
+        const edges = [0, ...seams, target];
+        edges.slice(0, -1).forEach((edge, index) => {
+          const middle = (edge + edges[index + 1]) / 2 + crop - design.piecingAllowance;
+          const really = Math.min(count - 1, Math.max(0, Math.floor(middle / finished)));
+          yes(really === index + hidden, `${rows} × ${columns} of ${w} × ${h}: spot ${index} shows patch ${index + hidden}, really ${really}`);
+        });
+      };
+      if (!c.valid) continue;
+      shown(c.columnSeams, c.targetWidth, c.hiddenColumns, c.blockFinishedSize, (c.sewnWidth - c.targetWidth) / 2, columns);
+      shown(c.rowSeams, c.upperCutHeight, c.hiddenRows, c.blockFinishedHeight, (c.sewnHeight - c.upperCutHeight) / 2, rows);
+    }
+  }
+  const chosen = { ...patchwork, basis: "cut" as const, outerDesign: { ...patchwork.outerDesign, rows: 9, columns: 9 } };
+  const nudged = setCut(chosen, "cornerCut", planFor(chosen).cornerCut + 0.25);
+  yes(nudged.outerDesign.rows === 9 && nudged.outerDesign.columns === 9, "a corner change leaves chosen rows and columns alone");
+  yes(setCut(chosen, "cutWidth", planFor(chosen).cutWidth + 4).outerDesign.columns !== 9, "a wider panel recounts them");
 }
 
 near(setTaper(defaultStudioSnapshot, "left", 1).draft.rightTopInset, 1, "mirrored taper moves both sides");

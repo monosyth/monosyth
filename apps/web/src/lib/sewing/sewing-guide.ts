@@ -524,7 +524,8 @@ function buildToteGuide(input: SewGuideInput): SewStep[] {
   }
 
   if (closure === "top-zipper") {
-    const tabTarget = Math.max(1, plan.finishedTopOpening - 1);
+    // Each folded tab covers 1/4 inch of the zipper end and reaches 1 inch past it, out to the raw side edge.
+    const tabTarget = Math.max(1, plan.topCutWidth - 1.5);
     steps.push(
       {
         id: "attach-zipper-tabs",
@@ -532,11 +533,11 @@ function buildToteGuide(input: SewGuideInput): SewStep[] {
         phase: "Build",
         title: "Add tabs to zipper ends",
         body: [
-          `Trim the zipper tape so the teeth span about ${fmt(tabTarget)}, leaving room at both ends so the side seams stay free of zipper bulk.`,
-          "Fold each 2 1/2″ by 2 1/2″ tab square in half wrong sides together, encase each cut zipper end with a 1/4″ seam, fold the tab outward, and topstitch across.",
-          "Trim both fabric tabs flush with the side edges of the zipper tape.",
+          `Trim the zipper to ${fmt(tabTarget)} long, keeping the stops and pull inside the cut ends.`,
+          "Fold each 2 1/2″ by 2 1/2″ tab square in half wrong sides together. Lay its raw edges even with a cut zipper end, sew across at 1/4″, fold the tab outward so it reaches 1″ past the zipper, and topstitch.",
+          `Trim the tabs to the width of the zipper tape, and trim their ends so the whole piece measures ${fmt(plan.topCutWidth)}.`,
         ],
-        checkpoint: `Tabbed zipper finishes slightly shorter than the ${fmt(plan.finishedTopOpening)} top opening.`,
+        checkpoint: `Zipper and tabs together measure ${fmt(plan.topCutWidth)}, the same as the top edge of the panels, with only fabric in the side seams.`,
         warning:
           "Keep metal stops and the zipper pull well away from your scissors and stitching line.",
       },

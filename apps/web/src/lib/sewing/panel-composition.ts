@@ -57,6 +57,9 @@ export type OuterPanelComposition = {
   blockFinishedHeight: number;
   columnSeams: number[];
   rowSeams: number[];
+  /** Whole columns and rows trimmed away before the first one that shows. */
+  hiddenColumns: number;
+  hiddenRows: number;
   piecedPanelCount: number;
   solidPanelCount: number;
   cutPieces: CompositionCutPiece[];
@@ -171,6 +174,8 @@ export function calculateOuterPanelComposition(
   let blockFinishedHeight = Math.max(0, blockCutHeight - piecingAllowance * 2);
   let columnSeams: number[] = [];
   let rowSeams: number[] = [];
+  let hiddenColumns = 0;
+  let hiddenRows = 0;
 
   if (design.mode !== "solid" && piecingAllowance <= 0) {
     warnings.push("Choose a piecing allowance greater than zero.");
@@ -277,6 +282,12 @@ export function calculateOuterPanelComposition(
         seam > 0.001 &&
         seam < (contrastJoinY ?? targetHeight) - 0.001,
     );
+
+    const trimmedOff = (finished: number, crop: number, count: number) => finished > 0
+      ? Math.min(count - 1, Math.max(0, Math.floor((crop - piecingAllowance + 0.001) / finished)))
+      : 0;
+    hiddenColumns = trimmedOff(blockFinishedSize, cropLeft, columns);
+    hiddenRows = trimmedOff(blockFinishedHeight, cropTop, rows);
 
     if (blockFinishedSize <= 0 || blockFinishedHeight <= 0) {
       warnings.push(
@@ -385,6 +396,8 @@ export function calculateOuterPanelComposition(
     blockFinishedHeight,
     columnSeams,
     rowSeams,
+    hiddenColumns,
+    hiddenRows,
     piecedPanelCount,
     solidPanelCount,
     cutPieces,

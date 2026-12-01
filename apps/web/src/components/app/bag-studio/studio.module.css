@@ -471,9 +471,24 @@
   .print :is(th, td) { padding: 4pt 8pt 4pt 0; border-bottom: 0.5pt solid #bbb; text-align: left; vertical-align: top; }
   .print tr, .print li, .print .layout { break-inside: avoid; }
   .print th small { display: block; font-weight: 400; color: #555; }
-  .print ol { list-style: decimal; padding-left: 22pt; display: grid; gap: 8pt; }
-  .print li :is(span, em, i) { display: block; }
-  .print li em { font-weight: 600; }
+  .print, .print * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .printBox { display: inline-block; width: 11pt; height: 11pt; border: 1pt solid #555; border-radius: 2pt; vertical-align: -1.5pt; }
+  .printSwatch { display: inline-block; width: 9pt; height: 9pt; margin-right: 5pt; border-radius: 2pt; }
+  .printSew { break-before: page; }
+  .printSew > h2 { margin-top: 0; }
+  .printStep { display: grid; grid-template-columns: 2.7in minmax(0, 1fr); gap: 0 16pt; padding: 10pt 0; border-top: 0.5pt solid #bbb; break-inside: avoid; }
+  .printStep h3 { grid-column: 1 / -1; margin: 2pt 0 8pt; font: 600 13pt/1.2 var(--font-inter-tight), sans-serif; color: #174f4e; }
+  .printArt { align-self: start; border-radius: 8pt; background: #efe9de; overflow: hidden; }
+  .printArt svg { display: block; width: 100%; max-height: none; padding: 4pt; }
+  .print .diagramNote { font-size: 20px; stroke: #efe9de; }
+  .print td:nth-child(3):not(:last-child), .print td:nth-child(4):not(:last-child), .printTight { white-space: nowrap; }
+  .printText { display: grid; align-content: start; gap: 4pt; }
+  .printText h4 { display: flex; align-items: center; gap: 7pt; margin: 0 0 1pt; font-size: 12.5pt; font-weight: 600; line-height: 1.2; }
+  .printText h4 span { display: grid; place-items: center; flex: none; width: 17pt; height: 17pt; border-radius: 50%; background: #1e1b16; color: #fff; font-size: 9.5pt; }
+  .printText h4 i { flex: none; width: 11pt; height: 11pt; margin-left: auto; border: 1pt solid #555; border-radius: 2pt; }
+  .printText p { orphans: 3; widows: 3; }
+  .printWarning { padding: 4pt 8pt; border-left: 2.5pt solid #a8321f; background: #f8e6df; color: #7d2413; font-weight: 600; }
+  .printCheck { display: flex; gap: 6pt; padding: 4pt 8pt; border-left: 2.5pt solid #1f6e6c; background: #e6efea; }
   .printLayouts { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; align-items: start; }
   .print .sheets[data-many] { grid-template-columns: 1fr 1fr; }
 }

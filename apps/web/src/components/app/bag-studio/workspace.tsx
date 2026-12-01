@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { cloneElement, useCallback, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { cloneElement, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { BagClient } from "@/lib/bags/client";
 import type { Access } from "@/lib/bags/local";
@@ -17,6 +17,7 @@ import { Icon } from "./glyphs";
 import { People } from "./people-dialog";
 import { patternPageCount, patternPages, patternSvg, type Paper } from "./print-pattern";
 import { SewView } from "./sew-view";
+import { StepDiagram } from "./step-diagram";
 import { Stage, type StageView } from "./stage";
 import { useStudio, type Studio } from "./use-studio";
 import { photosUsed, useSync, type SyncState } from "./use-sync";
@@ -359,7 +360,7 @@ function PrintDialog({ studio, onClose, onNotice }: { studio: Studio; onClose: (
   return (
     <Dialog title="Print" onClose={onClose}>
       <div className={styles.printChoice}>
-        <div><h3>Cutting and sewing plan</h3><p>What to buy, what to cut, the fabric layout and every sewing step.</p></div>
+        <div><h3>Cutting and sewing plan</h3><p>What to buy, what to cut, the fabric layout, and every sewing step with its drawing.</p></div>
         <button type="button" className={styles.primary} onClick={() => { onClose(); window.setTimeout(() => window.print(), 80); }}>Print plan</button>
       </div>
       <div className={styles.printChoice}>
@@ -378,7 +379,9 @@ function PrintDialog({ studio, onClose, onNotice }: { studio: Studio; onClose: (
 
 /** Only visible on paper. */
 function PrintSheet({ studio }: { studio: Studio }) {
-  const { snapshot, name } = studio.current!;
+  const { name } = studio.current!;
+  // Nobody is looking at this, so it waits for a pause before redrawing every step.
+  const snapshot = useDeferredValue(studio.current!.snapshot);
   const [on, setOn] = useState(false);
   useEffect(() => {
     // Committed before the browser takes its picture of the page.
@@ -400,13 +403,24 @@ function PrintSheet({ studio }: { studio: Studio }) {
       <h2>What to buy</h2>
       <table><tbody>{shoppingList(snapshot, derived, needs).map((item) => <tr key={item.id}><th>{item.label}</th><td>{item.amount}</td><td>{item.detail}</td></tr>)}</tbody></table>
       <h2>What to cut</h2>
-      <table><tbody>{derived.pieces.map((piece) => <tr key={piece.id}><td>☐</td><th>{piece.name}<small>{piece.group === "strap" ? "webbing" : piece.group}</small></th><td>Cut {piece.quantity}</td><td>{inches(piece.width)} × {inches(piece.height)}</td><td>{piece.note}</td></tr>)}</tbody></table>
+      <table><tbody>{derived.pieces.map((piece) => <tr key={piece.id}><td><i className={styles.printBox} /></td><th>{piece.patch === undefined ? null : <i className={styles.printSwatch} style={{ background: groupColor("patchwork", fabrics, piece.patch) }} />}{piece.name}<small>{piece.group === "strap" ? "webbing" : piece.group}</small></th><td>Cut {piece.quantity}</td><td>{inches(piece.width)} × {inches(piece.height)}</td><td>{piece.note}</td></tr>)}</tbody></table>
       <h2>How it lays out</h2>
       <div className={styles.printLayouts}>{needs.map((need) => <Layout key={need.id} need={need} widest={Math.max(...needs.map((item) => item.bolt?.usableWidth ?? 0))} color={groupColor(need.group, fabrics, need.patch)} />)}</div>
-      <h2>How to sew it</h2>
-      <ol>{derived.steps.map((step) => (
-        <li key={step.id}><strong>{pretty(step.title)}</strong>{step.warning ? <em>{pretty(step.warning)}</em> : null}{step.body.map((line) => <span key={line}>{pretty(line)}</span>)}{step.checkpoint ? <i>Check: {pretty(step.checkpoint)}</i> : null}</li>
-      ))}</ol>
+      <section className={styles.printSew}>
+        <h2>How to sew it</h2>
+        {derived.steps.map((step, index) => (
+          <article key={step.id} className={styles.printStep}>
+            {index === 0 || derived.steps[index - 1].phase !== step.phase ? <h3>{step.phase}</h3> : null}
+            <div className={styles.printArt}><StepDiagram kind={step.kind} snapshot={snapshot} derived={derived} fabrics={fabrics} /></div>
+            <div className={styles.printText}>
+              <h4><span>{index + 1}</span>{pretty(step.title)}<i aria-hidden="true" /></h4>
+              {step.warning ? <p className={styles.printWarning}>{pretty(step.warning)}</p> : null}
+              {step.body.map((line) => <p key={line}>{pretty(line)}</p>)}
+              {step.checkpoint ? <p className={styles.printCheck}><strong>Check</strong>{pretty(step.checkpoint)}</p> : null}
+            </div>
+          </article>
+        ))}
+      </section>
     </div>
   );
 }

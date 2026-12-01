@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   boxedCornerTaperMismatch,
   calculateBagPatternPlan,
+  calculatePanelStitchGeometry,
   calculateFatQuarterPieceLayout,
   calculateInterfacingPlan,
   calculatePocketPlan,
@@ -495,6 +496,14 @@ for (const seam of [0.25, 0.375, 0.5]) for (const [length, width, height] of [[8
     near(area, plan.cutWidth * plan.cutHeight - shape.corners.reduce((sum, corner) => sum + corner.w * corner.h, 0), "the outline removes exactly its corners");
     yes(shape.pinches.every((p) => Math.abs(p.y + p.h / 2 - plan.cutHeight / 2) < 0.0001), "pinches are centered on the fold");
   }
+}
+// Boxed seams are as long as the bag is deep where they are sewn, not along the raw edge of the cut square.
+for (const seam of [0.25, 0.375, 0.5]) for (const depth of [2, 3, 5, 7]) {
+  const tote = calculateBagPatternPlan(draftFromFinishedSize({ baseWidth: 12, height: 11, depth, seamAllowance: seam }));
+  const g = calculatePanelStitchGeometry(tote);
+  near(2 * (g.leftBoxLineX - g.leftSideBottom.x), depth, "boxed seam sewn along the side");
+  near(2 * (tote.cutHeight - seam - g.boxLineY), depth, "boxed seam sewn along the bottom");
+  near(g.rightBoxLineX - g.leftBoxLineX, tote.finishedBaseWidth, "bottom seam between the boxed corners");
 }
 // A pinched 12 × 9 is 3 1/2 tall and 5 deep, not the other way around.
 const pinched = calculateBoxyBagPlan({ ...draftFromFinishedBoxyBag({ length: 8, width: 5, height: 3.5, seamAllowance: 0.25, boxyZipper: "halfway" }) }, "halfway");

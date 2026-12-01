@@ -16,7 +16,10 @@ export function withDraft(snapshot: BagStudioSnapshot, draft: BagPatternDraft): 
   const next = snapshot.bodyRecipe === "four-corner-boxy"
     ? { ...snapshot, boxyDraft: { ...draft, topTakeUp: 0, leftTopInset: 0, rightTopInset: 0 } }
     : { ...snapshot, draft };
-  return coverWithPatches(next);
+  // Rows and columns someone chose stay put unless there is more or less panel to cover.
+  const before = planFor(snapshot), after = planFor(next);
+  const sameCover = Math.abs(before.boundingCutWidth - after.boundingCutWidth) < 0.001 && Math.abs(before.cutHeight - after.cutHeight) < 0.001;
+  return sameCover && !next.outerDesign.contrastEnabled ? next : coverWithPatches(next);
 }
 
 /** A bag that changes size keeps its patch size, and takes as many patches as it now needs. */
