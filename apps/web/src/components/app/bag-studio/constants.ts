@@ -1,5 +1,6 @@
-import { draftFromFinishedSize, type BagBodyRecipe, type BagClosure } from "@/lib/sewing/bag-pattern";
+import { draftFromFinishedSize, type BagBodyRecipe, type BagBoxyZipper, type BagClosure } from "@/lib/sewing/bag-pattern";
 import { draftFromFinishedBoxyBag } from "@/lib/sewing/boxy-bag";
+import { boxyZipperOf } from "@/lib/sewing/bag-studio-storage";
 import type {
   BagBoxyBoxingMethod, BagBoxyHandleStyle, BagPocketStyle, BagStructureFeel, BagStudioFabricSettings, BagStudioSnapshot,
 } from "@/lib/sewing/bag-studio-storage";
@@ -10,7 +11,7 @@ import type { ClosureOptions } from "./types";
 
 export const bodyChoices: ReadonlyArray<{ id: BagBodyRecipe; label: string; description: string }> = [
   { id: "two-panel-tote", label: "Tote", description: "Front and back panels with a boxed bottom" },
-  { id: "four-corner-boxy", label: "Boxy zip bag", description: "A squared pouch with the zipper along the top" },
+  { id: "four-corner-boxy", label: "Boxy zip bag", description: "A squared pouch that zips across the top" },
 ];
 
 export const closureChoices: ReadonlyArray<{ id: BagClosure; label: string; description: string }> = [
@@ -41,15 +42,20 @@ export const boxyHandleChoices: ReadonlyArray<{ id: BagBoxyHandleStyle; label: s
   { id: "none", label: "Plain ends", description: "Nothing on the outside" },
 ];
 
+export const boxyZipperChoices: ReadonlyArray<{ id: BagBoxyZipper; label: string; description: string }> = [
+  { id: "top", label: "Along the top", description: "Stops at the top edges" },
+  { id: "halfway", label: "Halfway down the ends", description: "Wraps over both ends, so it opens wide" },
+];
+
 export const boxyBoxingChoices: ReadonlyArray<{ id: BagBoxyBoxingMethod; label: string; description: string }> = [
   { id: "pinch-french-seam", label: "Pinch and French seam", description: "Shannon’s method. No corner cutouts, no raw edges inside" },
-  { id: "four-corner-cut", label: "Cut the corners first", description: "Remove a square from all four corners, then box flat" },
+  { id: "four-corner-cut", label: "Cut the corners first", description: "Cut them away before sewing, then box flat" },
 ];
 
 export const seamPresets = [0.25, 0.375, 0.5] as const;
 
 export const defaultDraft = draftFromFinishedSize({ baseWidth: 14, height: 12, depth: 4, seamAllowance: 0.25, fabricWidth: 44 });
-export const defaultBoxyDraft = draftFromFinishedBoxyBag({ length: 8, width: 3.5, height: 5, seamAllowance: 0.25, fabricWidth: 44 });
+export const defaultBoxyDraft = draftFromFinishedBoxyBag({ length: 8, width: 5, height: 3.5, seamAllowance: 0.25, fabricWidth: 44, boxyZipper: "halfway" });
 
 export const defaultClosureOptions: ClosureOptions = {
   handleMaterial: "webbing",
@@ -108,7 +114,8 @@ function tote(id: string, name: string, detail: string, [baseWidth, height, dept
 }
 
 function boxy(id: string, name: string, detail: string, [length, width, height]: [number, number, number], colors: string, change: Partial<BagStudioSnapshot> = {}): Starter {
-  const boxyDraft = draftFromFinishedBoxyBag({ length, width, height, seamAllowance: 0.25, fabricWidth: 44 });
+  const boxyZipper = boxyZipperOf({ boxyBoxingMethod: "pinch-french-seam", ...change });
+  const boxyDraft = draftFromFinishedBoxyBag({ length, width, height, seamAllowance: 0.25, fabricWidth: 44, boxyZipper });
   return {
     id, name, detail, size: `${length} × ${height} × ${width}″`.replace(/\.5/g, "½"),
     snapshot: { ...defaultStudioSnapshot, bodyRecipe: "four-corner-boxy", closure: "top-zipper", structureFeel: "fleece-padded", boxyDraft, fabrics: palette(colors), ...change },
@@ -136,8 +143,8 @@ export const starters: ReadonlyArray<Starter> = [
     closureOptions: { ...defaultClosureOptions, handleInset: 4.5, handleDrop: 10, handleAttachmentDepth: 8 },
   }),
   tote("project", "Project pouch", "Flat zip top for WIPs", [9, 8, 3], "fern", { closure: "top-zipper", handlesEnabled: false }),
-  boxy("makeup", "Boxy makeup bag", "Starts with 12 × 9″ rectangles", [8, 3.5, 5], "plum", { snapStep: 0.5 }),
-  boxy("dopp", "Dopp kit", "Classic square travel kit", [9, 4.5, 4.5], "picnic"),
+  boxy("makeup", "Boxy makeup bag", "Starts with 12 × 9″ rectangles", [8, 5, 3.5], "plum", { snapStep: 0.5 }),
+  boxy("dopp", "Dopp kit", "Square kit, zips down both ends", [9, 4.5, 4.5], "picnic"),
   boxy("pencil", "Pencil case", "Slim, for pens and tools", [8, 2.5, 2.5], "marigold", { boxyHandleStyle: "grab-tabs", boxyBoxingMethod: "four-corner-cut" }),
   boxy("caddy", "Travel caddy", "Deep organizer with a loop", [11, 6, 5], "harbor", { structureFeel: "foam-standing", boxyBoxingMethod: "four-corner-cut" }),
 ];

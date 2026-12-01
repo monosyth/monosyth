@@ -24,7 +24,11 @@ export type FinishedBagSize = {
   depth: number;
 };
 
+/** Where a boxy bag's zipper stops: at the top edges, or halfway down both ends. */
+export type BagBoxyZipper = "top" | "halfway";
+
 export type BagPatternPlan = BagPatternDraft & {
+  boxyZipper?: BagBoxyZipper;
   finishedDepth: number;
   finishedBaseWidth: number;
   finishedHeight: number;

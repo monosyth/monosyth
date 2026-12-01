@@ -141,7 +141,7 @@
 .patternGhost { fill: rgba(30, 27, 22, 0.04); stroke: rgba(30, 27, 22, 0.3); stroke-dasharray: 4 4; }
 .patternCut { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
 .patternStitch { fill: none; stroke: var(--teal); stroke-width: 1.8; stroke-dasharray: 8 6; }
-.patternPinch, .patternStrap path { fill: none; stroke: #b4661a; stroke-width: 1.6; stroke-dasharray: 3 4; }
+.patternPinch :is(rect, path), .patternStrap path { fill: none; stroke: #b4661a; stroke-width: 1.6; stroke-dasharray: 3 4; }
 .patternDim path { fill: none; stroke: var(--ink); stroke-opacity: 0.5; stroke-width: 1.2; }
 .patternDim text { text-anchor: middle; font-size: 17px; font-weight: 600; fill: var(--ink); font-variant-numeric: tabular-nums; }
 .patternDim .patternNote { font-size: 15px; font-weight: 400; fill: var(--muted); }

@@ -66,7 +66,7 @@ export function Stage({ snapshot, derived, view, onView, onEdit, onYaw, owner, b
     }, 1500);
     return () => window.clearInterval(timer);
     // Turning the model is not a change to the bag, so previewYaw is left out.
-  }, [bagId, owner, view, plan, snapshot.fabrics, snapshot.closure, snapshot.closureOptions, snapshot.outerDesign, snapshot.boxyHandleStyle, snapshot.boxyBoxingMethod, snapshot.structureFeel, snapshot.handlesEnabled, photos]);
+  }, [bagId, owner, view, plan, snapshot.fabrics, snapshot.closure, snapshot.closureOptions, snapshot.outerDesign, snapshot.boxyHandleStyle, snapshot.boxyBoxingMethod, snapshot.boxyZipper, snapshot.structureFeel, snapshot.handlesEnabled, photos]);
 
   return (
     <section className={styles.stage} data-view={view} aria-label="Your bag">

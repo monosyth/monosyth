@@ -1,5 +1,6 @@
 import type {
   BagBodyRecipe,
+  BagBoxyZipper,
   BagClosure,
   BagPatternDraft,
 } from "@/lib/sewing/bag-pattern";
@@ -58,6 +59,8 @@ export type BagStudioSnapshot = {
   pullTabs?: boolean;
   boxyHandleStyle?: BagBoxyHandleStyle;
   boxyBoxingMethod?: BagBoxyBoxingMethod;
+  /** Only a choice with cut corners. Pinching always carries the zipper halfway down. */
+  boxyZipper?: BagBoxyZipper;
   mirror: boolean;
   toolMode: BagStudioToolMode;
   snapStep: BagStudioSnapStep;
@@ -70,7 +73,7 @@ export type BagStudioSnapshot = {
 
 export type BagBodySnapshot = Pick<BagStudioSnapshot,
   "bodyRecipe" | "closure" | "closureOptions" | "outerDesign" | "structureFeel" | "pocketStyle" |
-  "pullTabs" | "boxyHandleStyle" | "boxyBoxingMethod" | "handlesEnabled">;
+  "pullTabs" | "boxyHandleStyle" | "boxyBoxingMethod" | "boxyZipper" | "handlesEnabled">;
 
 /** Checked-off cut pieces and sewing steps. Kept outside undo history. */
 export type BagProgress = { cut: string[]; sewn: string[] };
@@ -136,6 +139,7 @@ const structureFeels: BagStructureFeel[] = [
 ];
 const pocketStyles: BagPocketStyle[] = ["none", "single-slip", "divided-slip"];
 const boxyHandleStyles: BagBoxyHandleStyle[] = ["none", "grab-tabs", "side-handle", "both"];
+const boxyZippers: BagBoxyZipper[] = ["top", "halfway"];
 const boxyBoxingMethods: BagBoxyBoxingMethod[] = ["four-corner-cut", "pinch-french-seam"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -184,6 +188,14 @@ function stringList(value: unknown) {
 export function normalizeProgress(value: unknown): BagProgress {
   const input = isRecord(value) ? value : {};
   return { cut: stringList(input.cut), sewn: stringList(input.sewn) };
+}
+
+/**
+ * Pinching boxes a tube that was sewn flat with the zipper over the bottom seam, so its end seams land
+ * halfway up the ends and the zipper runs down to meet them. There is no other way to pinch one.
+ */
+export function boxyZipperOf(snapshot: Pick<BagStudioSnapshot, "boxyBoxingMethod" | "boxyZipper">): BagBoxyZipper {
+  return snapshot.boxyBoxingMethod === "four-corner-cut" ? snapshot.boxyZipper ?? "top" : "halfway";
 }
 
 /** Tote straps work with every rim except the flat zipped ridge of a top-zipper pouch. */
@@ -423,6 +435,7 @@ export function normalizeBagStudioSnapshot(
       finiteNumber(input.previewYaw, fallback.previewYaw),
     ),
     // Optional settings stay absent on older designs so they round-trip unchanged.
+    ...(boxyZippers.includes(input.boxyZipper as BagBoxyZipper) ? { boxyZipper: input.boxyZipper as BagBoxyZipper } : {}),
     ...(typeof input.handlesEnabled === "boolean" ? { handlesEnabled: input.handlesEnabled } : {}),
     ...(isRecord(input.fabrics) ? { fabrics: normalizeFabrics(input.fabrics, fallback.fabrics) } : {}),
   };

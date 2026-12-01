@@ -40,6 +40,16 @@ export function BoxyHandleGlyph({ kind }: { kind: BagBoxyHandleStyle }) {
   );
 }
 
+export function BoxyZipperGlyph({ halfway }: { halfway: boolean }) {
+  return (
+    <svg viewBox="0 0 56 40">
+      <path {...line} d="M8 15 L16 7 H48 V24 L40 34 H8 Z M8 15 H40 V34 M40 15 L48 7" />
+      <path {...zip} d={halfway ? "M12.5 11 H44 V20" : "M13 11 H43"} />
+      {halfway ? <path {...line} strokeOpacity=".5" d="M40 24.5 L48 15.5" /> : null}
+    </svg>
+  );
+}
+
 /** Flat stand-in for a saved bag that has no captured picture yet. */
 export function PanelGlyph({ snapshot }: { snapshot: BagStudioSnapshot }) {
   const { plan } = deriveBag(snapshot);

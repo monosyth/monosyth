@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { calculateBagPatternPlan, draftFromFinishedSize, type BagClosure } from "../src/lib/sewing/bag-pattern";
 import { calculateBoxyBagPlan, draftFromFinishedBoxyBag } from "../src/lib/sewing/boxy-bag";
-import { getBagModel, surfaceGeometry, floorGeometry, handleGeometry } from "../src/components/app/bag-preview/model-geometry";
+import { getBagModel, surfaceGeometry, floorGeometry, handleGeometry, zipperDropGeometry } from "../src/components/app/bag-preview/model-geometry";
 
 const options={handleMaterial:"webbing" as const,handleDrop:8,handleWidth:1.25,handleInset:3.5,handleAttachmentDepth:3,sideZipperLength:8,sideZipperSide:"right" as const,zipperGap:.25,recessDepth:1.5,recessEndGap:.5,recessEndStyle:"boxed" as const,recessNotch:.75};
 let checks=0;
@@ -11,7 +11,7 @@ for(const size of sizes)for(const closure of ["open-tote","top-zipper","side-zip
   const original=JSON.stringify(plan);
   const model=getBagModel(plan,boxy?"four-corner-boxy":"two-panel-tote",closure,options);
   assert.equal(model.width,size.baseWidth);assert.equal(model.depth,size.depth);assert.equal(model.height,size.height);checks+=3;
-  const geometries=[surfaceGeometry(model,plan,"front"),surfaceGeometry(model,plan,"back"),surfaceGeometry(model,plan,"front",true),floorGeometry(model),floorGeometry(model,true),handleGeometry(model,options,1),handleGeometry(model,options,-1)];
+  const geometries=[surfaceGeometry(model,plan,"front"),surfaceGeometry(model,plan,"back"),surfaceGeometry(model,plan,"front",true),floorGeometry(model),floorGeometry(model,true),zipperDropGeometry(model,1).geometry,zipperDropGeometry(model,-1).geometry,handleGeometry(model,options,1),handleGeometry(model,options,-1)];
   for(const geometry of geometries) {
     for(const name of ["position","normal","uv"]){assert([...geometry.getAttribute(name).array].every(Number.isFinite),`${name} must stay finite`);checks++;}
     assert(geometry.index&&geometry.index.count>0);checks++;

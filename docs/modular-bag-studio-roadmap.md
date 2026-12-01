@@ -10,7 +10,7 @@ This document is planning material for the private Monosyth workspace. It is not
 
 ## Where it stands (November 30, 2026)
 
-The studio was rebuilt around one flow: pick a starting bag, then Design (size, opening, handles, fabric, inside, with live 3D and a draggable flat pattern), Cut (shopping list, cut list, every piece laid out on yardage or fat quarters) and Sew (one step at a time, with progress kept). Bags save themselves to the signed-in person's account, work offline, and have undo. Invited people use it at `/bags`; see `apps/web/docs/BAGS.md`. Still open from the phases below: curved shapes, more pocket types, adjustable straps and hardware.
+The studio was rebuilt around one flow: pick a starting bag, then Design (size, opening, handles, fabric, inside, with live 3D and a draggable flat pattern), Cut (shopping list, cut list, every piece laid out on yardage or fat quarters) and Sew (one step at a time, with progress kept). Bags save themselves to the signed-in person's account, work offline, and have undo. Invited people use it at `/bags`; see `apps/web/docs/BAGS.md`. A boxy bag's zipper stops at the top edges or runs halfway down both ends. Halfway can be pinched or cut; pinching always gives halfway, with the pinch making the height. Still open from the phases below: curved shapes, more pocket types, adjustable straps and hardware.
 
 `npm run audit:bag-studio` covers the math, storage, layouts, sewing steps and starting bags.
 

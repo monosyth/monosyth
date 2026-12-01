@@ -67,8 +67,9 @@ export function surfaceGeometry(model: BagModel, plan: BagPatternPlan, face: "fr
   const columns = 96, rows = 32;
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
   const start = face === "front" ? 0 : .5;
-  const topRaw = model.boxy ? plan.cornerCut + plan.seamAllowance : plan.topTakeUp;
-  const bottomRaw = plan.cutHeight - plan.cornerCut - plan.seamAllowance;
+  // A boxy panel folds half the depth onto the top and half onto the bottom, however its corners are made.
+  const topRaw = model.boxy ? plan.finishedDepth / 2 + plan.seamAllowance : plan.topTakeUp;
+  const bottomRaw = plan.cutHeight - (model.boxy ? plan.finishedDepth / 2 : plan.cornerCut) - plan.seamAllowance;
   for (let y = 0; y <= rows; y++) {
     const v = y / rows;
     for (let x = 0; x <= columns; x++) {
@@ -91,6 +92,27 @@ export function surfaceGeometry(model: BagModel, plan: BagPatternPlan, face: "fr
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
+}
+
+/** Zipper tape that folds over the top edge and runs down the middle of one end. */
+export function zipperDropGeometry(model: BagModel, side: 1 | -1, until = .5) {
+  const u = side === 1 ? .5 : 0, steps = 24, half = .14;
+  const path = Array.from({ length: steps + 1 }, (_, i) => {
+    const p = bodyPoint(model, u, 1 - (1 - until) * i / steps);
+    return new Vector3(p.x + side * .035, p.y, 0);
+  });
+  const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+  path.forEach((p, i) => {
+    positions.push(p.x, p.y, -half, p.x, p.y, half);
+    uvs.push(0, i / steps, 1, i / steps);
+    if (i < steps) { const a = i * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return { geometry, path };
 }
 
 export function floorGeometry(model: BagModel, lining = false) {

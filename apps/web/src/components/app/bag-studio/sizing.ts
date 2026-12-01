@@ -1,5 +1,5 @@
-import { clamp, snapMeasurement, type BagPatternDraft } from "@/lib/sewing/bag-pattern";
-import type { BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
+import { clamp, snapMeasurement, type BagBoxyZipper, type BagPatternDraft } from "@/lib/sewing/bag-pattern";
+import { boxyZipperOf, type BagBoxyBoxingMethod, type BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
 import { activeDraft, planFor, rulerGrid } from "./derive";
 
 export type SizeKey = "width" | "height" | "depth";
@@ -21,7 +21,10 @@ export function finishedLimits(snapshot: BagStudioSnapshot): Record<SizeKey, [nu
   const base = sizeLimits[snapshot.bodyRecipe];
   const plan = planFor(snapshot);
   if (snapshot.bodyRecipe === "four-corner-boxy") {
-    return { ...base, depth: [Math.max(base.depth[0], Math.ceil((plan.seamAllowance * 2 + 0.25) * 4) / 4), base.depth[1]] };
+    // Whichever side the corner makes has to be wider than its own seams.
+    const least = Math.ceil((plan.seamAllowance * 2 + 0.25) * 4) / 4;
+    const side = boxyZipperOf(snapshot) === "halfway" ? "height" : "depth";
+    return { ...base, [side]: [Math.max(base[side][0], least), base[side][1]] };
   }
   return {
     width: base.width,
@@ -44,10 +47,11 @@ export function setFinished(snapshot: BagStudioSnapshot, change: Partial<Record<
     ? Math.min(size("depth", plan.finishedDepth, [limits.depth[0], sizeLimits[snapshot.bodyRecipe].depth[1]]), Math.max(limits.depth[0], height * 2))
     : size("depth", plan.finishedDepth);
   const s = draft.seamAllowance;
+  const corner = snapshot.bodyRecipe === "four-corner-boxy" && boxyZipperOf(snapshot) === "halfway" ? height : depth;
   return withDraft(snapshot, {
     ...draft,
-    cornerCut: depth / 2,
-    cutWidth: width + depth + s * 2,
+    cornerCut: corner / 2,
+    cutWidth: width + corner + s * 2,
     cutHeight: snapshot.bodyRecipe === "four-corner-boxy" ? height + depth + s * 2 : height + depth / 2 + s + draft.topTakeUp,
   });
 }
@@ -87,6 +91,13 @@ export function setTaper(snapshot: BagStudioSnapshot, side: "left" | "right", va
     leftTopInset: side === "left" || snapshot.mirror ? inset : draft.leftTopInset,
     rightTopInset: side === "right" || snapshot.mirror ? inset : draft.rightTopInset,
   });
+}
+
+/** Changing how a boxy bag is made keeps its finished size, unless the cut sizes are in charge. */
+export function setBoxyMethod(snapshot: BagStudioSnapshot, boxyBoxingMethod: BagBoxyBoxingMethod, boxyZipper: BagBoxyZipper): BagStudioSnapshot {
+  const { finishedBaseWidth: width, finishedHeight: height, finishedDepth: depth } = planFor(snapshot);
+  const next = { ...snapshot, boxyBoxingMethod, boxyZipper };
+  return snapshot.basis === "cut" ? next : setFinished(next, { width, height, depth });
 }
 
 /** Rounds the three cut sizes to the ruler; the finished size shifts a hair. */

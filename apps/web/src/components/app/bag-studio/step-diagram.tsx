@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import { calculatePocketPlan } from "@/lib/sewing/bag-pattern";
 import type { BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
 import type { BagFabrics } from "@/lib/sewing/fabric-look";
+import { boxyEndNotch } from "@/lib/sewing/boxy-bag";
 import { panelOutline, pathFrom } from "@/lib/sewing/panel-outline";
 import type { SewStepKind } from "@/lib/sewing/sewing-guide";
 import { groupColor } from "./cut-view";
@@ -19,6 +20,7 @@ export function StepDiagram({ kind, snapshot, derived, fabrics }: { kind: SewSte
   const { plan, composition, handlePlan } = derived;
   const boxy = snapshot.bodyRecipe === "four-corner-boxy";
   const boxing = snapshot.boxyBoxingMethod ?? "pinch-french-seam";
+  const halfway = boxy && plan.boxyZipper === "halfway";
   const outer = groupColor("outer", fabrics), lining = groupColor("lining", fabrics);
   const shape = panelOutline(plan, snapshot.bodyRecipe, boxing);
   const rectangle = [{ x: shape.minX, y: 0 }, { x: shape.maxX, y: 0 }, { x: shape.maxX, y: plan.cutHeight }, { x: shape.minX, y: plan.cutHeight }];
@@ -60,7 +62,7 @@ export function StepDiagram({ kind, snapshot, derived, fabrics }: { kind: SewSte
     },
     "corners-cut": () => {
       const p = place(W / 2, 165, 360, 230);
-      return <>{shape.corners.map((corner, index) => <rect key={index} x={p.x(corner.x)} y={p.y(corner.y)} width={corner.size * p.scale} height={corner.size * p.scale} fill="none" stroke="#c2410c" strokeWidth="2" strokeDasharray="5 5" />)}<path d={pathFrom(shape.cut, p.x, p.y)} {...cloth(outer)} />{note(p.x(0) + (plan.cornerCut * p.scale) / 2, p.y(plan.cutHeight) + 28, `${inches(plan.cornerCut)} square`)}</>;
+      return <>{shape.corners.map((corner, index) => <rect key={index} x={p.x(corner.x)} y={p.y(corner.y)} width={corner.w * p.scale} height={corner.h * p.scale} fill="none" stroke="#c2410c" strokeWidth="2" strokeDasharray="5 5" />)}<path d={pathFrom(shape.cut, p.x, p.y)} {...cloth(outer)} />{halfway ? note(W / 2, 312, `${inches(boxyEndNotch(plan).depth)} deep, ${inches(boxyEndNotch(plan).height)} tall, centered`) : note(p.x(0) + (plan.cornerCut * p.scale) / 2, p.y(plan.cutHeight) + 28, `${inches(plan.cornerCut)} square`)}</>;
     },
     pocket: () => {
       const p = place(W / 2, 165, 360, 250);
@@ -94,19 +96,19 @@ export function StepDiagram({ kind, snapshot, derived, fabrics }: { kind: SewSte
       return <><path d={boxed ? "M80 70 H480 V130 H440 V158 H120 V130 H80 Z" : "M100 78 H460 V158 H100 Z"} {...cloth(outer)} /><path d={boxed ? "M80 270 H480 V210 H440 V182 H120 V210 H80 Z" : "M100 262 H460 V182 H100 Z"} {...cloth(outer)} />{zipper(70, 170, 490, 170)}<path d={boxed ? "M122 150 H438 M122 190 H438" : "M102 150 H458 M102 190 H458"} {...stitch} />{boxed ? note(280, 305, "notches meet the zipper ends") : note(280, 305, "ends finish short of the side seams")}</>;
     },
     "side-bottom-seams": () => {
-      if (boxy && boxing === "pinch-french-seam") return <><path d="M110 80 H450 V260 H110 Z" {...cloth(outer, true)} /><path d="M112 246 H448" {...stitch} />{zipper(110, 80, 450, 80)}{note(280, 170, "right sides together")}</>;
+      if (halfway) return <><path d="M110 80 H450 V260 H110 Z" {...cloth(outer, true)} /><path d="M112 246 H448" {...stitch} />{zipper(110, 80, 450, 80)}{note(280, 170, "right sides together")}</>;
       const p = place(W / 2, 168, 360, 250);
       const s = plan.seamAllowance * p.scale, c = plan.cornerCut;
       return <><path d={pathFrom(shape.cut, p.x, p.y)} {...cloth(outer, true)} /><path d={`M ${p.x(c)} ${p.y(plan.cutHeight) - s} H ${p.x(plan.cutWidth - c)}`} {...stitch} /><path d={boxy ? `M ${p.x(0) + s} ${p.y(c)} V ${p.y(plan.cutHeight - c)} M ${p.x(plan.cutWidth) - s} ${p.y(c)} V ${p.y(plan.cutHeight - c)}` : `M ${p.x(plan.leftTopInset) + s} ${p.y(0)} L ${p.x(0) + s} ${p.y(plan.cutHeight - c)} M ${p.x(plan.cutWidth - plan.rightTopInset) - s} ${p.y(0)} L ${p.x(plan.cutWidth) - s} ${p.y(plan.cutHeight - c)}`} {...stitch} />{note(W / 2, 160, "right sides together")}</>;
     },
     "lining-gap": () => {
       const p = place(W / 2, 160, 360, 240);
-      const s = plan.seamAllowance * p.scale, c = boxy && boxing === "pinch-french-seam" ? 0 : plan.cornerCut;
+      const s = plan.seamAllowance * p.scale, c = halfway ? 0 : plan.cornerCut;
       const y = p.y(plan.cutHeight) - s, mid = (p.x(0) + p.x(plan.cutWidth)) / 2, gap = Math.min(70, p.scale * 2.2);
       return <><path d={pathFrom(cutShape, p.x, p.y)} {...cloth(lining, true)} /><path d={`M ${p.x(c)} ${y} H ${mid - gap} M ${mid + gap} ${y} H ${p.x(plan.cutWidth - c)}`} {...stitch} />{note(mid, p.y(plan.cutHeight) + 26, "leave open to turn")}</>;
     },
     "box-corners": () => <><path d="M80 90 H210 V190 L150 250 H80" {...cloth(outer, true)} /><path d="M210 190 L150 250" stroke="#c2410c" strokeWidth="2" strokeDasharray="5 5" />{arrow("M 236 180 H 292")}<path d="M330 70 L470 110 V250 L330 290 Z" {...cloth(outer, true)} /><path d="M456 112 V248" {...stitch} /><path d="M330 180 H470" stroke="#1e1b16" strokeWidth="1.4" />{note(145, 290, "open the corner")}{note(400, 318, "match seams, sew flat")}</>,
-    "boxy-ends": () => boxing === "pinch-french-seam"
+    "boxy-ends": () => halfway
       ? <><rect x="90" y="80" width="380" height="180" {...cloth(outer, true)} />{zipper(90, 170, 470, 170)}<path d="M102 82 V258 M458 82 V258" {...stitch} />{note(280, 130, "bottom seam sits under the zipper")}{note(280, 300, "sew both ends through every layer")}</>
       : <><path d="M150 80 H410 V260 H150 Z" {...cloth(outer, true)} />{zipper(280, 60, 280, 280, false)}<path d="M152 160 H408" {...stitch} />{note(280, 312, "side seam centered on the zipper")}</>,
     "pinch-corners": () => <><path d="M120 280 L280 50 L440 280 Z" {...cloth(outer)} /><path d="M280 50 V280" stroke="#1e1b16" strokeDasharray="3 4" /><path d="M190 180 H370" {...stitch} /><path d="M190 200 H370 M190 194 v12 M370 194 v12" stroke="#1f6e6c" strokeWidth="1.6" />{note(280, 222, inches(Math.max(0, plan.cornerCut * 2 - plan.seamAllowance * 2)))}{note(300, 110, "seam down the middle", "start")}</>,
@@ -114,7 +116,7 @@ export function StepDiagram({ kind, snapshot, derived, fabrics }: { kind: SewSte
     "join-rim": () => <><path d="M130 70 H430 V300 H130 Z" {...cloth(lining, true)} /><path d="M166 70 H394 V270 H166 Z" {...cloth(outer)} /><ellipse cx="280" cy="70" rx="150" ry="24" {...cloth(lining, true)} /><ellipse cx="280" cy="70" rx="116" ry="16" fill={outer} stroke="#1e1b16" strokeWidth="1.6" /><path d="M132 88 C180 112 380 112 428 88" {...stitch} />{note(280, 190, "right sides together")}</>,
     turn: () => <><path d="M60 110 H210 V270 H60 Z" {...cloth(lining, true)} /><ellipse cx="135" cy="262" rx="34" ry="11" fill={outer} stroke="#1e1b16" />{arrow("M 230 190 C 270 150 290 150 330 180")}<path d="M360 110 H500 V270 H360 Z" {...cloth(outer)} />{note(135, 305, "pull through the gap")}{note(430, 305, "right side out")}</>,
     finish: () => boxy
-      ? <><path d="M130 140 L190 90 H450 V220 L390 270 H130 Z" {...cloth(outer)} /><path d="M130 140 H390 V270 M390 140 L450 90" fill="none" stroke="#1e1b16" strokeWidth="1.6" />{zipper(160, 115, 420, 115)}</>
+      ? <><path d="M130 140 L190 90 H450 V220 L390 270 H130 Z" {...cloth(outer)} /><path d="M130 140 H390 V270 M390 140 L450 90" fill="none" stroke="#1e1b16" strokeWidth="1.6" />{zipper(160, 115, 420, 115)}{halfway ? zipper(420, 115, 420, 180, false) : null}</>
       : <><path d="M150 110 H410 L396 300 H164 Z" {...cloth(outer)} /><path d="M152 122 H408" {...stitch} />{derived.hasHandles ? <path d="M210 150 V100 C210 20 350 20 350 100 V150" fill="none" stroke={snapshot.closureOptions.handleMaterial === "webbing" ? fabrics.straps : outer} strokeWidth="18" /> : null}{snapshot.closure === "top-zipper" ? zipper(146, 108, 414, 108) : null}</>,
   };
 

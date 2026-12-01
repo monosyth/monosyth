@@ -4,6 +4,7 @@ import {
   calculatePocketPlan,
   draftFromFinishedSize,
   formatInches,
+  type BagBoxyZipper,
   type BagClosure,
   type BagPatternPlan,
 } from "../src/lib/sewing/bag-pattern";
@@ -360,23 +361,19 @@ const tinyTotePlan: BagPatternPlan = calculateBagPatternPlan(
   }),
 );
 
-const boxyPlan: BagPatternPlan = calculateBoxyBagPlan(
-  draftFromFinishedBoxyBag({
-    length: 9,
-    width: 4,
-    height: 4.5,
-    seamAllowance: 0.375,
-  }),
+const boxyPlanFor = (boxyZipper: BagBoxyZipper): BagPatternPlan => calculateBoxyBagPlan(
+  draftFromFinishedBoxyBag({ length: 9, width: 4, height: 4.5, seamAllowance: 0.375, boxyZipper }), boxyZipper,
+);
+const tinyBoxyPlanFor = (boxyZipper: BagBoxyZipper): BagPatternPlan => calculateBoxyBagPlan(
+  draftFromFinishedBoxyBag({ length: 3.5, width: 2, height: 2.5, seamAllowance: 0.25, boxyZipper }), boxyZipper,
 );
 
-const tinyBoxyPlan: BagPatternPlan = calculateBoxyBagPlan(
-  draftFromFinishedBoxyBag({
-    length: 3.5,
-    width: 2,
-    height: 2.5,
-    seamAllowance: 0.25,
-  }),
-);
+// Every way a boxy bag can be made. Pinching always carries the zipper halfway down.
+const boxyMakes: { boxyBoxingMethod: BagBoxyBoxingMethod; boxyZipper: BagBoxyZipper }[] = [
+  { boxyBoxingMethod: "pinch-french-seam", boxyZipper: "halfway" },
+  { boxyBoxingMethod: "four-corner-cut", boxyZipper: "halfway" },
+  { boxyBoxingMethod: "four-corner-cut", boxyZipper: "top" },
+];
 
 const structureFeels: BagStructureFeel[] = [
   "draped",
@@ -390,10 +387,6 @@ const boxyHandleStyles: BagBoxyHandleStyle[] = [
   "grab-tabs",
   "side-handle",
   "both",
-];
-const boxyBoxingMethods: BagBoxyBoxingMethod[] = [
-  "pinch-french-seam",
-  "four-corner-cut",
 ];
 
 const compositions: { name: string; design: OuterPanelDesign }[] = [
@@ -548,7 +541,8 @@ for (const comp of compositions) {
 }
 
 // 3. Boxy combinations: both methods × all 4 boxyHandleStyle × all 4 structureFeel × all 3 pocketStyle
-for (const boxyBoxingMethod of boxyBoxingMethods) {
+for (const { boxyBoxingMethod, boxyZipper } of boxyMakes) {
+  const boxyPlan = boxyPlanFor(boxyZipper);
   for (const boxyHandleStyle of boxyHandleStyles) {
     for (const structureFeel of structureFeels) {
       for (const pocketStyle of pocketStyles) {
@@ -573,7 +567,7 @@ for (const boxyBoxingMethod of boxyBoxingMethods) {
         assertCommonInvariants(
           steps,
           input,
-          `boxy/${boxyBoxingMethod}/${boxyHandleStyle}/${structureFeel}/${pocketStyle}`,
+          `boxy/${boxyBoxingMethod}/${boxyZipper}/${boxyHandleStyle}/${structureFeel}/${pocketStyle}`,
         );
       }
     }
@@ -581,7 +575,9 @@ for (const boxyBoxingMethod of boxyBoxingMethods) {
 }
 
 // 4. Boxy piecing + tiny pocket-invalid edge cases
-for (const boxyBoxingMethod of boxyBoxingMethods) {
+for (const { boxyBoxingMethod, boxyZipper } of boxyMakes) {
+  const boxyPlan = boxyPlanFor(boxyZipper);
+  const tinyBoxyPlan = tinyBoxyPlanFor(boxyZipper);
   for (const comp of compositions) {
     const opts = baseOptions();
     const input: SewGuideInput = {

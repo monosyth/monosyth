@@ -9,7 +9,7 @@ import type { BagBoxyHandleStyle, BagStructureFeel } from "@/lib/sewing/bag-stud
 import type { BagFabrics, FabricLook } from "@/lib/sewing/fabric-look";
 import type { OuterPanelComposition } from "@/lib/sewing/panel-composition";
 import type { ClosureOptions } from "@/components/app/bag-studio/types";
-import { bodyPoint, floorGeometry, getBagModel, handleGeometry, handleStitchLines, pocketGeometry, surfaceGeometry, type BagModel } from "./model-geometry";
+import { bodyPoint, floorGeometry, getBagModel, handleGeometry, handleStitchLines, pocketGeometry, surfaceGeometry, zipperDropGeometry, type BagModel } from "./model-geometry";
 import { createFabricTexture, createPanelTexture, createWeaveTexture, type FabricPhotos } from "./fabric-materials";
 
 export type BagModelProps = {
@@ -109,7 +109,8 @@ function EndLoop({model,props,bump,side,carry}: {model:BagModel;props:ModelProps
     const positions:number[]=[],uvs:number[]=[],indices:number[]=[];
     const reach=carry?1.35:.5,half=carry?Math.max(.25,model.depth/2-.45):.25;
     const width=carry?.75:.55;
-    const y=model.height/2;
+    // Tabs sit where the zipper ends: at the top edge, or halfway down.
+    const y=!carry&&props.plan.boxyZipper!=="halfway"?Math.max(model.height/2,model.height-.45):model.height/2;
     for(let i=0;i<=64;i++) {
       const a=i/64*Math.PI;
       for(const edge of [-1,1]) {
@@ -119,7 +120,7 @@ function EndLoop({model,props,bump,side,carry}: {model:BagModel;props:ModelProps
       if(i<64){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
     }
     const g=new BufferGeometry();g.setAttribute("position",new Float32BufferAttribute(positions,3));g.setAttribute("uv",new Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();return g;
-  },[model,side,carry]);
+  },[model,side,carry,props.plan.boxyZipper]);
   const map=useFabric(props.fabrics.outer,1,carry?6:2,props.photos);
   return <mesh geometry={geometry} castShadow receiveShadow><Fabric map={map} bump={bump}/></mesh>;
 }
@@ -139,6 +140,23 @@ function Zipper({length,y,z=0,vertical=false }: {length:number;y:number;z?:numbe
         <torusGeometry args={[.16,.032,8,24]}/><meshStandardMaterial color={gold} metalness={.83} roughness={.26}/>
       </mesh>
     </group>
+  </group>;
+}
+
+function ZipperDrop({model,side}: {model:BagModel;side:1|-1}) {
+  const built=useResources(()=>{const value=zipperDropGeometry(model,side);return {...value,dispose:()=>value.geometry.dispose()};},[model,side]);
+  const length=model.height/2,teeth=Math.min(90,Math.max(4,Math.round(length*9)));
+  const spots=useMemo(()=>[-1,1].flatMap(row=>Array.from({length:teeth},(_,i)=>{
+    const t=Math.min(1,(i+.5+(row===1?.22:0))/teeth)*(built.path.length-1),a=Math.floor(t),b=Math.min(a+1,built.path.length-1);
+    const p=built.path[a].clone().lerp(built.path[b],t-a);
+    return [p.x+side*.03,p.y,row*.045] as [number,number,number];
+  })),[built,side,teeth]);
+  return <group>
+    <mesh geometry={built.geometry} receiveShadow><meshStandardMaterial color="#2c343b" roughness={.95} side={DoubleSide}/></mesh>
+    <Instances limit={200} range={spots.length}>
+      <boxGeometry args={[.045,length/teeth*.66,.085]}/><meshStandardMaterial color="#c6a163" metalness={.8} roughness={.3}/>
+      {spots.map((position,i)=><Instance key={i} position={position}/>)}
+    </Instances>
   </group>;
 }
 
@@ -179,7 +197,7 @@ export function BagModel3D(input:BagModelProps) {
   const strapBump=useResources(()=>createWeaveTexture(options.handleWidth,options.handleDrop*2+6,true),[options.handleWidth,options.handleDrop]);
   const recessed=!model.boxy&&closure==="recessed-zipper";
   const hasRoof=model.boxy||closure==="zipper-gusset"||recessed;
-  const endGap=recessed?clamp(options.recessEndGap,0,model.topWidth/2-.1):.06;
+  const endGap=model.boxy&&plan.boxyZipper==="halfway"?.02:recessed?clamp(options.recessEndGap,0,model.topWidth/2-.1):.06;
   const roofLength=Math.max(.2,model.topWidth-2*endGap);
   const drop=recessed?clamp(options.recessDepth*.45,.25,model.height*.6):0;
   const roofY=model.height-drop;
@@ -199,7 +217,9 @@ export function BagModel3D(input:BagModelProps) {
       <Stitch points={cutaway?topStitch.slice(80):topStitch} color={props.thread}/>
       <Stitch points={cutaway?bottomStitch.slice(80):bottomStitch} color={props.thread}/>
       {props.composition.design.contrastEnabled&&<Stitch points={cutaway?contrastStitch.slice(80):contrastStitch} color={props.thread}/>}
-      {model.boxy
+      {model.boxy&&plan.boxyZipper!=="halfway"
+        ? [0,.5].map(u=><Stitch key={u} color={props.thread} points={Array.from({length:30},(_,i)=>bodyPoint(model,u,.04+.92*i/29))}/>)
+        : model.boxy
         ? [0,.5].map(center=>{
           const halfSpan=model.depth/(4*(model.width+model.depth));
           const points=Array.from({length:40},(_,i)=>bodyPoint(model,((center-halfSpan+2*halfSpan*i/39)%1+1)%1,.5));
@@ -218,6 +238,7 @@ export function BagModel3D(input:BagModelProps) {
     </>}
     {hasRoof&&([1,-1] as const).filter(side=>!cutaway||side===-1).map(side=><ClosurePanel key={side} model={model} props={props} side={side} length={roofLength} y={roofY} gap={gap} bump={bump}/>)}
     {(hasRoof||model.ridge)&&<group position={[model.shift,0,0]}><Zipper length={model.ridge?model.topWidth:roofLength} y={roofY+.025}/></group>}
+    {model.boxy&&plan.boxyZipper==="halfway"&&([1,-1] as const).map(side=><ZipperDrop key={side} model={model} side={side}/>)}
     {closure==="side-zipper"&&!model.boxy&&<group position={[(options.sideZipperSide==="left"?-1:1)*(model.width/2+.055),model.height-Math.min(options.sideZipperLength,model.height-.3)/2,0]} rotation={[0,0,options.sideZipperSide==="left"?Math.PI/2:-Math.PI/2]}>
       <Zipper length={Math.min(options.sideZipperLength,model.height-.3)} y={0}/>
     </group>}

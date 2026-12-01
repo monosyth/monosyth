@@ -8,7 +8,7 @@ import { calculateOuterPanelComposition, type OuterPanelComposition } from "@/li
 import { calculateRecessedZipperKit, recessedPanelFinishedLength } from "@/lib/sewing/recessed-zipper";
 import { buildSewingGuide, type SewStep } from "@/lib/sewing/sewing-guide";
 import { calculateToteHandlePlan, standingTopRimWidth, type ToteHandlePlan } from "@/lib/sewing/tote-handle";
-import { bagHasHandles, type BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
+import { bagHasHandles, boxyZipperOf, type BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
 import { boxyHandles, finishedSideSeamLength, getCutPieces, outerDesignForBody } from "./cut-pieces";
 import { inches } from "./format";
 import type { CutGroup, CutPiece } from "./types";
@@ -60,9 +60,9 @@ export function yards(value: number) {
   return `${whole || ""}${eighthYards[rest]} yd`;
 }
 
-export function planFor(snapshot: Pick<BagStudioSnapshot, "bodyRecipe" | "draft" | "boxyDraft">) {
+export function planFor(snapshot: Pick<BagStudioSnapshot, "bodyRecipe" | "draft" | "boxyDraft" | "boxyBoxingMethod" | "boxyZipper">) {
   return snapshot.bodyRecipe === "four-corner-boxy"
-    ? calculateBoxyBagPlan(snapshot.boxyDraft)
+    ? calculateBoxyBagPlan(snapshot.boxyDraft, boxyZipperOf(snapshot))
     : calculateBagPatternPlan(snapshot.draft);
 }
 
@@ -112,6 +112,9 @@ function buildTips(snapshot: BagStudioSnapshot, plan: BagPatternPlan, compositio
   if (snapshot.bodyRecipe === "four-corner-boxy") {
     if (snapshot.boxyBoxingMethod === "pinch-french-seam") {
       tips.push(...calculateFrenchCornerPlan(plan.cornerCut * 2, plan.seamAllowance).warnings);
+    }
+    if (snapshot.boxyBoxingMethod !== "four-corner-cut" && boxyHandles(snapshot) === "side-handle" && plan.finishedDepth > 7) {
+      tips.push(`The 9″ carry loop is short for a bag this deep. Cut it about ${inches(Math.ceil(plan.finishedDepth + 3))} long.`);
     }
     const narrow = Math.min(plan.finishedBaseWidth, plan.finishedDepth);
     if (plan.valid && plan.finishedHeight > narrow * 1.5) {
@@ -216,6 +219,8 @@ export function zipperFor(snapshot: BagStudioSnapshot, plan: BagPatternPlan): { 
     const kit = calculateBoxyBagKit(plan);
     return snapshot.boxyBoxingMethod === "pinch-french-seam"
       ? { length: Math.ceil(kit.panelCutLength) + 4, detail: "Nylon coil, so you can sew across it and trim" }
+      : plan.boxyZipper === "halfway"
+        ? { length: Math.ceil(kit.panelCutLength) + 2, detail: "Nylon coil. It runs the full length of the panels, then trims" }
       : { length: kit.recommendedZipperLength, detail: "Nylon coil, so you can sew across it and trim" };
   }
   const { closure, closureOptions: options } = snapshot;

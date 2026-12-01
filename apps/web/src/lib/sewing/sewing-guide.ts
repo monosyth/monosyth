@@ -6,7 +6,7 @@ import {
   type BagClosure,
   type BagPatternPlan,
 } from "@/lib/sewing/bag-pattern";
-import { calculateBoxyBagKit } from "@/lib/sewing/boxy-bag";
+import { boxyEndNotch, calculateBoxyBagKit } from "@/lib/sewing/boxy-bag";
 import type {
   BagBoxyBoxingMethod,
   BagBoxyHandleStyle,
@@ -188,7 +188,7 @@ function buildInterfaceStep(
 function buildPocketStep(
   plan: BagPatternPlan,
   pocketStyle: BagPocketStyle,
-  placement: "tote" | "boxy-cut" | "boxy-french",
+  placement: "tote" | "boxy-cut" | "boxy-halfway",
 ): SewStep | null {
   if (pocketStyle === "none") return null;
   const pocket = calculatePocketPlan(plan, pocketStyle);
@@ -199,7 +199,7 @@ function buildPocketStep(
       ? `Center the pocket on the right side of Lining A at least ${fmt(plan.topTakeUp + 1.5)} below the raw top edge and clear of the bottom corner cutouts.`
       : placement === "boxy-cut"
         ? "Center the pocket on the right side of Lining A between the upper and lower corner cutouts, keeping it about 1 1/2″ above the lower cutout line."
-        : `Center the pocket on the right side of Lining A, staying at least ${fmt(plan.cornerCut + 0.5)} away from the bottom and side edges so the pinched corner seams stay clear.`;
+        : `Center the pocket on the right side of Lining A, staying at least ${fmt(plan.finishedDepth / 2 + plan.seamAllowance + 0.25)} from the zipper and bottom edges and ${fmt(plan.cornerCut + plan.seamAllowance + 0.25)} from both ends, so it lands flat on the front wall.`;
 
   const body = [
     `Press the top raw edge of the ${dims(pocket.cutWidth, pocket.cutHeight)} pocket under 1/2″ twice and edgestitch along the lower fold.`,
@@ -928,6 +928,7 @@ function buildBoxyCutStep(input: SewGuideInput): SewStep {
   } = input;
   const kit = calculateBoxyBagKit(plan);
   const isFrench = boxyBoxingMethod === "pinch-french-seam";
+  const halfway = plan.boxyZipper === "halfway";
   const pieced = hasPiecing(composition);
   const pocket = calculatePocketPlan(plan, pocketStyle);
   const panelSize = dims(kit.panelCutLength, kit.panelCutWidth);
@@ -988,7 +989,7 @@ function buildBoxyCutStep(input: SewGuideInput): SewStep {
 
   const zipLength = isFrench
     ? fmt(Math.ceil(kit.panelCutLength) + 4)
-    : fmt(kit.recommendedZipperLength);
+    : fmt(halfway ? Math.ceil(kit.panelCutLength) + 2 : kit.recommendedZipperLength);
   body.push(
     `Prepare a nylon coil zipper at least ${zipLength} long, and label Outer A, Outer B, Lining A, and Lining B along their top zipper edges.`,
   );
@@ -1034,7 +1035,7 @@ function buildFrenchBoxyGuide(input: SewGuideInput): SewStep[] {
     steps.push(buildInterfaceStep(plan, structureFeel));
   }
 
-  const pocketStep = buildPocketStep(plan, pocketStyle, "boxy-french");
+  const pocketStep = buildPocketStep(plan, pocketStyle, "boxy-halfway");
   if (pocketStep) {
     steps.push(pocketStep);
   }
@@ -1099,7 +1100,7 @@ function buildFrenchBoxyGuide(input: SewGuideInput): SewStep[] {
       title: "Flatten tube and close ends",
       body: [
         "Open the zipper at least halfway before aligning the tube ends.",
-        `Flatten the bag tube so both the outer bottom seam and the lining bottom seam center directly over the zipper line.`,
+        `Flatten the bag tube so both the outer bottom seam and the lining bottom seam center directly over the zipper line. This puts the end seams across the middle of the ends, with the zipper running down to meet them.`,
         `Clip both short ends through all layers and sew straight across each end at ${seam}.`,
       ],
       checkpoint:
@@ -1156,7 +1157,7 @@ function buildFrenchBoxyGuide(input: SewGuideInput): SewStep[] {
       title: "Sew enclosing French corners",
       body: [
         "Turn the pouch wrong-side out through the open zipper and push all four trimmed corner folds out completely.",
-        `Stitch an enclosing second pass ${fmt(french.enclosingPassAllowance)} inside the folded edge on all four corners so every raw edge is sealed inside, landing on the ${fmt(french.targetSpan)} finished box width.`,
+        `Stitch an enclosing second pass ${fmt(french.enclosingPassAllowance)} inside the folded edge on all four corners so every raw edge is sealed inside, landing on the ${fmt(french.targetSpan)} finished height of the bag.`,
       ],
       checkpoint:
         "All four corner seams completely encase the trimmed Pass 1 edges with zero frayed threads exposed.",
@@ -1358,11 +1359,160 @@ function buildFourCornerCutBoxyGuide(input: SewGuideInput): SewStep[] {
   return steps;
 }
 
+/** Cut corners with the zipper running halfway down both ends. */
+function buildHalfwayCutBoxyGuide(input: SewGuideInput): SewStep[] {
+  const { plan, composition, structureFeel, pocketStyle, boxyHandleStyle } = input;
+  const kit = calculateBoxyBagKit(plan);
+  const notch = boxyEndNotch(plan);
+  const seam = fmt(plan.seamAllowance);
+  const notchSize = `${fmt(notch.depth)} deep and ${fmt(notch.height)} tall`;
+  const hasTabs = boxyHandleStyle === "grab-tabs" || boxyHandleStyle === "both";
+  const hasCarryStrap = boxyHandleStyle === "side-handle" || boxyHandleStyle === "both";
+  const steps: SewStep[] = [buildBoxyCutStep(input)];
+
+  if (hasPiecing(composition)) steps.push(buildPieceStep(composition));
+  if (structureFeel !== "draped") steps.push(buildInterfaceStep(plan, structureFeel));
+
+  steps.push({
+    id: "cut-corner-squares",
+    kind: "corners-cut",
+    phase: "Prepare",
+    title: "Cut the end notches",
+    body: [
+      `On all four panels, mark the middle of both short edges, ${fmt(notch.middle)} from the zipper edge.`,
+      `Center a notch on each mark, ${notchSize}, measured in from the raw short edge.`,
+      "Cut out all eight notches. Fold a panel in half, zipper edge to bottom edge, to check that each one is even on both sides of the fold.",
+    ],
+    checkpoint: `Every notch is ${notchSize}, and the notches match on outer and lining.`,
+  });
+
+  const pocketStep = buildPocketStep(plan, pocketStyle, "boxy-halfway");
+  if (pocketStep) steps.push(pocketStep);
+
+  steps.push({
+    id: "sew-zipper-sandwich",
+    kind: "zipper-sandwich",
+    phase: "Build",
+    title: "Sandwich zipper between panels",
+    body: [
+      `Center the ${fmt(Math.ceil(kit.panelCutLength) + 2)} nylon zipper face-down along the whole ${fmt(kit.panelCutLength)} zipper edge of Outer A, lay Lining A face-down on top, and sew across at ${seam}.`,
+      "Press Outer A and Lining A away from the teeth and topstitch 1/8″ along the outer fold.",
+      "Repeat with Outer B and Lining B on the opposite side of the zipper.",
+    ],
+    checkpoint: "The zipper extends past both short edges, and all four panels line up at the ends.",
+  });
+
+  if (hasTabs) {
+    const single = boxyHandleStyle === "both";
+    steps.push({
+      id: "attach-zipper-tabs",
+      kind: "zipper-tabs",
+      phase: "Build",
+      title: single ? "Baste zipper grab tab" : "Baste zipper grab tabs",
+      body: [
+        `Press ${single ? "the" : "each"} ${dims(kit.pullTabCutWidth, kit.pullTabCutLength)} grab tab in half lengthwise, tuck the long raw edges in to the crease, fold in half again, and edgestitch both long edges.`,
+        `Fold ${single ? "the tab" : "each tab"} in half crosswise and baste it over the zipper at ${single ? "one short edge" : "both short edges"}, on the outer side, with the fold pointing inward and the raw ends even with the edge.`,
+      ],
+      checkpoint: single ? "The tab points toward the middle of the bag." : "Both tabs point toward the middle of the bag.",
+    });
+  }
+
+  if (hasCarryStrap) {
+    steps.push({
+      id: "attach-side-handle",
+      kind: "handles",
+      phase: "Build",
+      title: "Make and baste carry loop",
+      body: [
+        `Press the ${dims(kit.sideHandleCutWidth, kit.sideHandleCutLength)} strap in half lengthwise, fold both long raw edges to the crease, fold in half again to 3/4″ wide, and edgestitch both long edges.`,
+        `Fold the strap into a loop and baste its stacked raw ends over the zipper at ${hasTabs ? "the other short edge" : "one short edge"}, on the outer side, with the loop pointing inward.`,
+      ],
+      checkpoint: "The loop points toward the middle of the bag and stays clear of both notches.",
+    });
+  }
+
+  steps.push(
+    {
+      id: "outer-side-bottom",
+      kind: "side-bottom-seams",
+      phase: "Assemble",
+      title: "Sew outer bottom seam",
+      body: [
+        "Fold Outer A and Outer B right sides together with the bottom edges and end notches matching.",
+        `Sew the whole bottom seam from end to end at ${seam} and press it open.`,
+      ],
+    },
+    {
+      id: "lining-side-bottom",
+      kind: "lining-gap",
+      phase: "Assemble",
+      title: "Sew lining bottom with gap",
+      body: [
+        "Fold Lining A and Lining B right sides together with the bottom edges and end notches matching.",
+        `Sew the bottom seam at ${seam}, leaving a 4″ to 5″ turning gap in the middle and backstitching at both ends of the gap.`,
+      ],
+      checkpoint: "The turning gap is open and reinforced at both ends.",
+    },
+    {
+      id: "sew-boxy-ends",
+      kind: "boxy-ends",
+      phase: "Assemble",
+      title: "Flatten tube and close ends",
+      body: [
+        "Open the zipper at least halfway.",
+        "With the bag still inside out, flatten it so the outer bottom seam and the lining bottom seam both lie along the zipper. The notches now sit at the folds, at all four corners.",
+        `Sew each end straight across from notch to notch at ${seam}, through all four fabric layers and the zipper, keeping any tab or loop tucked inside.`,
+        "Trim the zipper tape even with the fabric.",
+      ],
+      checkpoint: "The zipper is centered in both end seams, with a bottom seam directly under it.",
+      warning:
+        "Open the zipper at least halfway before sewing the ends, or the bag cannot be turned. Keep metal stops outside every seam.",
+    },
+    {
+      id: "box-bottom-corners",
+      kind: "box-corners",
+      phase: "Assemble",
+      title: "Box all eight corners",
+      body: [
+        "Pull one outer notch open and bring its fold to meet the end seam, right sides together, so the notch closes into one straight edge.",
+        `Sew straight across it at ${seam}. Repeat at the other three outer corners, then at all four lining corners.`,
+      ],
+      checkpoint: `Each boxed seam finishes ${fmt(plan.finishedHeight)} long, the height of the bag, with the end seam at its middle.`,
+      warning: "Box the outer and the lining separately. Keep each clear while sewing the other.",
+    },
+    {
+      id: "turn-through-gap",
+      kind: "turn",
+      phase: "Finish",
+      title: "Turn and close lining gap",
+      body: [
+        "Pull the bag right-side out through the turning gap and the open zipper, and push out all four corners.",
+        `Press the edges of the turning gap under ${seam} and edgestitch the gap closed.`,
+      ],
+    },
+    {
+      id: "finish-bag",
+      kind: "finish",
+      phase: "Finish",
+      title: "Shape box and test zipper",
+      body: [
+        "Tuck the lining into the corners and press the walls into a crisp box.",
+        `Check that it measures about ${fmt(plan.finishedBaseWidth)} long, ${fmt(plan.finishedHeight)} tall, and ${fmt(plan.finishedDepth)} deep, with the zipper ending ${fmt(plan.cornerCut)} down each end.`,
+      ],
+      checkpoint: "The zipper runs smoothly over both ends, and the lining stays clear of it.",
+    },
+  );
+
+  return steps;
+}
+
 export function buildSewingGuide(input: SewGuideInput): SewStep[] {
   if (input.bodyRecipe === "four-corner-boxy") {
     return input.boxyBoxingMethod === "pinch-french-seam"
       ? buildFrenchBoxyGuide(input)
-      : buildFourCornerCutBoxyGuide(input);
+      : input.plan.boxyZipper === "halfway"
+        ? buildHalfwayCutBoxyGuide(input)
+        : buildFourCornerCutBoxyGuide(input);
   }
   return buildToteGuide(input);
 }

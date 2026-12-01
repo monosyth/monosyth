@@ -1,5 +1,5 @@
 import { calculateInterfacingPlan, calculatePocketPlan, type BagPatternPlan } from "@/lib/sewing/bag-pattern";
-import { calculateBoxyBagKit } from "@/lib/sewing/boxy-bag";
+import { boxyEndNotch, calculateBoxyBagKit } from "@/lib/sewing/boxy-bag";
 import type { OuterPanelComposition, OuterPanelDesign } from "@/lib/sewing/panel-composition";
 import { calculateRecessedZipperKit, recessedPanelFinishedLength } from "@/lib/sewing/recessed-zipper";
 import { zipperGussetStripLength } from "@/lib/sewing/zipper-gusset";
@@ -51,7 +51,9 @@ export function getCutPieces(
     ? `Cut a ${corners} square from both bottom corners.`
     : french
       ? "Leave the corners whole. They get pinched later."
-      : `Cut a ${corners} square from all four corners.`;
+      : plan.boxyZipper === "halfway"
+        ? `Cut a notch ${inches(boxyEndNotch(plan).depth)} deep and ${inches(boxyEndNotch(plan).height)} tall from the middle of both short edges.`
+        : `Cut a ${corners} square from all four corners.`;
 
   for (const piece of composition.cutPieces) {
     const solid = piece.name === "Solid upper outer panel" || !pieced;

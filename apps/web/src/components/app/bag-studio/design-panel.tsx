@@ -3,17 +3,18 @@
 import type { ReactNode } from "react";
 import { calculatePocketPlan, type BagBodyRecipe, type BagClosure } from "@/lib/sewing/bag-pattern";
 import { calculateFrenchCornerPlan } from "@/lib/sewing/corner-construction";
+import { boxyEndNotch } from "@/lib/sewing/boxy-bag";
 import { calculateRecessedZipperKit } from "@/lib/sewing/recessed-zipper";
-import type { BagStudioSnapshot, BagStudioSnapStep } from "@/lib/sewing/bag-studio-storage";
+import { boxyZipperOf, type BagStudioSnapshot, type BagStudioSnapStep } from "@/lib/sewing/bag-studio-storage";
 import { whatFits } from "@/lib/sewing/what-fits";
-import { bodyChoices, boxyBoxingChoices, boxyHandleChoices, closureChoices, pocketChoices, seamPresets, starters, structureChoices } from "./constants";
+import { bodyChoices, boxyBoxingChoices, boxyHandleChoices, boxyZipperChoices, closureChoices, pocketChoices, seamPresets, starters, structureChoices } from "./constants";
 import { Choices, InchField, More, Section, Segmented, Toggle } from "./controls";
 import { boxyHandles, finishedSideSeamLength } from "./cut-pieces";
-import { activeDraft, zipperFor, type DerivedBag } from "./derive";
+import { activeDraft, planFor, zipperFor, type DerivedBag } from "./derive";
 import { FabricPanel } from "./fabric-panel";
 import { finishedSize, inches } from "./format";
-import { BodyGlyph, BoxyHandleGlyph, ClosureGlyph, Icon } from "./glyphs";
-import { cutLimits, finishedLimits, roundCuts, setCut, setFinished, setSeamAllowance, setTaper } from "./sizing";
+import { BodyGlyph, BoxyHandleGlyph, BoxyZipperGlyph, ClosureGlyph, Icon } from "./glyphs";
+import { cutLimits, finishedLimits, roundCuts, setBoxyMethod, setCut, setFinished, setSeamAllowance, setTaper } from "./sizing";
 import type { ClosureOptions } from "./types";
 import styles from "./studio.module.css";
 
@@ -83,6 +84,12 @@ export function DesignPanel({ step, onStep, onDone, ...props }: PanelProps & { s
   );
 }
 
+/** A starting size means its finished size, however this bag happens to be boxed. */
+function sizeOf(snapshot: BagStudioSnapshot) {
+  const plan = planFor(snapshot);
+  return { width: plan.finishedBaseWidth, height: plan.finishedHeight, depth: plan.finishedDepth };
+}
+
 function SizePanel({ snapshot, derived, onEdit }: PanelProps) {
   const { plan } = derived;
   const draft = activeDraft(snapshot);
@@ -101,7 +108,7 @@ function SizePanel({ snapshot, derived, onEdit }: PanelProps) {
     const starter = starters.find((item) => item.id === id);
     if (!starter) return old;
     return boxy
-      ? { ...old, boxyDraft: { ...starter.snapshot.boxyDraft, fabricWidth: draft.fabricWidth }, basis: "finished" }
+      ? setFinished({ ...old, basis: "finished" }, sizeOf(starter.snapshot))
       : { ...old, draft: { ...starter.snapshot.draft, fabricWidth: draft.fabricWidth }, basis: "finished" };
   });
 
@@ -125,7 +132,7 @@ function SizePanel({ snapshot, derived, onEdit }: PanelProps) {
           <div className={styles.fieldStack}>
             <InchField slider step={step} label="Panel width" value={draft.cutWidth} min={Math.max(3, limits.cutWidth[0])} max={boxy ? 40 : 44} onChange={(value) => onEdit((old) => setCut(old, "cutWidth", value), "cutWidth")} />
             <InchField slider step={step} label="Panel height" value={draft.cutHeight} min={Math.max(2, limits.cutHeight[0])} max={40} onChange={(value) => onEdit((old) => setCut(old, "cutHeight", value), "cutHeight")} />
-            <InchField slider step={Math.min(step, 0.25)} label={french ? "Corner pinch" : "Corner square"} hint={`makes the bag ${inches(plan.finishedDepth)} deep`} value={draft.cornerCut} min={limits.cornerCut[0]} max={limits.cornerCut[1]} onChange={(value) => onEdit((old) => setCut(old, "cornerCut", value), "cornerCut")} />
+            <InchField slider step={Math.min(step, 0.25)} label={french ? "Corner pinch" : plan.boxyZipper === "halfway" ? "Corner depth" : "Corner square"} hint={plan.boxyZipper === "halfway" ? `makes the bag ${inches(plan.finishedHeight)} tall` : `makes the bag ${inches(plan.finishedDepth)} deep`} value={draft.cornerCut} min={limits.cornerCut[0]} max={limits.cornerCut[1]} onChange={(value) => onEdit((old) => setCut(old, "cornerCut", value), "cornerCut")} />
           </div>
         )}
         {derived.easyCuts ? null : (
@@ -178,14 +185,27 @@ function OpeningPanel({ snapshot, derived, onEdit }: PanelProps) {
 
   if (boxy) {
     const pinch = calculateFrenchCornerPlan(plan.cornerCut * 2, plan.seamAllowance);
+    const method = snapshot.boxyBoxingMethod ?? "pinch-french-seam";
+    const halfway = plan.boxyZipper === "halfway";
+    const notch = boxyEndNotch(plan);
     return (
-      <Section title="How the corners are boxed">
-        <Choices label="Corner method" columns={1} value={snapshot.boxyBoxingMethod ?? "pinch-french-seam"} options={boxyBoxingChoices} onChange={(boxyBoxingMethod) => onEdit((old) => ({ ...old, boxyBoxingMethod }))} />
-        {snapshot.boxyBoxingMethod === "pinch-french-seam"
-          ? <p className={styles.callout}>Sew each pinch at <strong>{inches(pinch.firstPassSpan)}</strong>, trim, turn, then sew again at {inches(pinch.enclosingPassAllowance)}. The second line lands on {inches(pinch.targetSpan)}.</p>
-          : <p className={styles.callout}>Cut a <strong>{inches(plan.cornerCut)} square</strong> from all four corners of every panel.</p>}
-        {zipperNote}
-      </Section>
+      <>
+        <Section title="Where the zipper goes">
+          <Choices label="Zipper" columns={1} value={plan.boxyZipper ?? "top"} options={boxyZipperChoices.map((choice) => ({ ...choice, art: <BoxyZipperGlyph halfway={choice.id === "halfway"} /> }))}
+            onChange={(zipper) => onEdit((old) => (boxyZipperOf(old) === zipper ? old : setBoxyMethod(old, zipper === "top" ? "four-corner-cut" : old.boxyBoxingMethod ?? "four-corner-cut", zipper)))} />
+          {zipperNote}
+        </Section>
+        <Section title="How the corners are boxed">
+          {halfway ? (
+            <Choices label="Corner method" columns={1} value={method} options={boxyBoxingChoices} onChange={(next) => onEdit((old) => setBoxyMethod(old, next, "halfway"))} />
+          ) : null}
+          {method === "pinch-french-seam"
+            ? <p className={styles.callout}>Sew each pinch at <strong>{inches(pinch.firstPassSpan)}</strong>, trim, turn, then sew again at {inches(pinch.enclosingPassAllowance)}. The second line lands on {inches(pinch.targetSpan)}, the height of the bag.</p>
+            : halfway
+              ? <p className={styles.callout}>Cut a notch <strong>{inches(notch.depth)} deep and {inches(notch.height)} tall</strong> from the middle of both short edges of every panel.</p>
+              : <p className={styles.callout}>Cut a <strong>{inches(plan.cornerCut)} square</strong> from all four corners of every panel. Pinched corners need the zipper halfway down.</p>}
+        </Section>
+      </>
     );
   }
 

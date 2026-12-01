@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { formatInches } from "../src/lib/sewing/bag-pattern";
-import { bagHasHandles, decodeBagStudioShare, encodeBagStudioShare, normalizeBagStudioSnapshot, parseBagStudioState, type BagStudioSnapshot } from "../src/lib/sewing/bag-studio-storage";
+import { bagHasHandles, boxyZipperOf, decodeBagStudioShare, encodeBagStudioShare, normalizeBagStudioSnapshot, parseBagStudioState, type BagStudioSnapshot } from "../src/lib/sewing/bag-studio-storage";
 import { defaultStudioSnapshot, starters } from "../src/components/app/bag-studio/constants";
 import { deriveBag, fabricNeeds, planFor, planText, shoppingList, yards } from "../src/components/app/bag-studio/derive";
 import { fieldInches, parseInches, pretty } from "../src/components/app/bag-studio/format";
 import { patternPageCount, patternPages, patternSvg } from "../src/components/app/bag-studio/print-pattern";
-import { cutLimits, roundCuts, setCut, setFinished, setSeamAllowance, setTaper, sizeLimits } from "../src/components/app/bag-studio/sizing";
+import { cutLimits, roundCuts, setBoxyMethod, setCut, setFinished, setSeamAllowance, setTaper, sizeLimits } from "../src/components/app/bag-studio/sizing";
 
 let checks = 0;
 const yes = (value: unknown, message: string) => { assert.ok(value, message); checks += 1; };
@@ -46,7 +46,8 @@ for (const { id, name, snapshot } of starters) {
 }
 
 // Finished-size editing holds the other dimensions still, for both bodies and every seam.
-for (const start of [defaultStudioSnapshot, starters.find((item) => item.id === "dopp")!.snapshot]) {
+const dopp = starters.find((item) => item.id === "dopp")!.snapshot;
+for (const start of [defaultStudioSnapshot, dopp, { ...setBoxyMethod(dopp, "four-corner-cut", "halfway") }, { ...setBoxyMethod(dopp, "four-corner-cut", "top") }]) {
   for (const seam of [0.25, 0.375, 0.5]) for (const [key, value] of [["width", 11], ["height", 9.5], ["depth", 3.5]] as const) {
     const base = setSeamAllowance(start, seam);
     const before = planFor(base), after = planFor(setFinished(base, { [key]: value }));
@@ -68,6 +69,27 @@ for (const start of [defaultStudioSnapshot, starters.find((item) => item.id === 
   const odd = setFinished(start, { width: 11.3, height: 9.2, depth: 3.3 });
   yes(deriveBag(roundCuts(odd)).easyCuts, "rounding lands on the ruler");
 }
+// Changing how a boxy bag is made keeps its finished size, or its cut size when that leads.
+{
+  const bag = setFinished(dopp, { width: 10, height: 3, depth: 6 });
+  const size = (snapshot: BagStudioSnapshot) => { const plan = planFor(snapshot); return [plan.finishedBaseWidth, plan.finishedHeight, plan.finishedDepth]; };
+  for (const [method, zipper] of [["four-corner-cut", "top"], ["four-corner-cut", "halfway"], ["pinch-french-seam", "halfway"]] as const) {
+    const made = setBoxyMethod(bag, method, zipper);
+    assert.deepEqual(size(made), [10, 3, 6], `${method} ${zipper} keeps the finished size`); checks += 1;
+    const derived = deriveBag(made);
+    yes(derived.ready && !/NaN|undefined/.test(JSON.stringify(derived.steps)), `${method} ${zipper} is sewable`);
+    yes(derived.steps.some((step) => step.title === "Cut the end notches") === (method === "four-corner-cut" && zipper === "halfway"), `${method} ${zipper} cuts the right corners`);
+    yes(patternSvg(made, derived, "x").includes("NaN") === false, `${method} ${zipper} draws`);
+    const cut = setBoxyMethod({ ...bag, basis: "cut" }, method, zipper);
+    assert.deepEqual([cut.boxyDraft.cutWidth, cut.boxyDraft.cutHeight, cut.boxyDraft.cornerCut], [bag.boxyDraft.cutWidth, bag.boxyDraft.cutHeight, bag.boxyDraft.cornerCut], "cut sizes stay put"); checks += 1;
+  }
+  yes(boxyZipperOf({ boxyBoxingMethod: "pinch-french-seam", boxyZipper: "top" }) === "halfway", "pinching always carries the zipper down");
+  yes(boxyZipperOf({ boxyBoxingMethod: "four-corner-cut" }) === "top", "older cut-corner bags keep a top zipper");
+  const stored = normalizeBagStudioSnapshot({ ...dopp, boxyZipper: "halfway", boxyBoxingMethod: "four-corner-cut" }, defaultStudioSnapshot);
+  yes(stored.boxyZipper === "halfway", "the choice is saved");
+  yes(!("boxyZipper" in normalizeBagStudioSnapshot({ ...dopp, boxyZipper: "sideways" }, defaultStudioSnapshot)), "a broken choice is dropped");
+}
+
 near(setTaper(defaultStudioSnapshot, "left", 1).draft.rightTopInset, 1, "mirrored taper moves both sides");
 near(setTaper({ ...defaultStudioSnapshot, mirror: false }, "left", 1).draft.rightTopInset, 0, "unmirrored taper moves one side");
 

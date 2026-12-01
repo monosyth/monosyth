@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEve
 import { clamp, snapMeasurement } from "@/lib/sewing/bag-pattern";
 import type { BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
 import { defaultFabrics } from "@/lib/sewing/fabric-look";
+import { boxyEndNotch } from "@/lib/sewing/boxy-bag";
 import { panelOutline, pathFrom } from "@/lib/sewing/panel-outline";
 import { activeDraft, type DerivedBag } from "./derive";
 import { inches } from "./format";
@@ -59,6 +60,13 @@ export function PatternEditor({ snapshot, derived, onEdit }: { snapshot: BagStud
   const y = (value: number) => VIEW.height / 2 - 4 + (value - plan.cutHeight / 2) * scale;
   const snap = (value: number) => (snapshot.snapStep ? snapMeasurement(value, snapshot.snapStep) : value);
   const limits = cutLimits(snapshot);
+  const halfway = plan.boxyZipper === "halfway";
+  const notch = boxyEndNotch(plan);
+  // Beside an end notch there is no edge to hold in the middle.
+  const sideGripY = halfway && !french ? y((notch.middle + notch.height / 2 + plan.cutHeight) / 2) : y(plan.cutHeight / 2);
+  const gripAt = !halfway ? { x: plan.cutWidth - plan.cornerCut, y: plan.cutHeight - plan.cornerCut }
+    : french ? { x: plan.cutWidth - plan.seamAllowance - plan.cornerCut, y: plan.cutHeight / 2 - plan.cornerCut }
+    : { x: plan.cutWidth - plan.cornerCut, y: notch.middle - notch.height / 2 };
 
   function begin(grip: Grip, event: PointerEvent<SVGGElement>) {
     event.preventDefault();
@@ -115,7 +123,7 @@ export function PatternEditor({ snapshot, derived, onEdit }: { snapshot: BagStud
       <rect x={-VIEW.width} y={-VIEW.height} width={VIEW.width * 3} height={VIEW.height * 3} fill={`url(#${uid}grid)`} />
 
       {shape.corners.map((corner, index) => (
-        <rect key={index} x={x(corner.x)} y={y(corner.y)} width={corner.size * scale} height={corner.size * scale} className={styles.patternGhost} />
+        <rect key={index} x={x(corner.x)} y={y(corner.y)} width={corner.w * scale} height={corner.h * scale} className={styles.patternGhost} />
       ))}
       <g clipPath={`url(#${uid}clip)`}>
         <path d={pathFrom(shape.cut, x, y)} fill={fabrics.outer.color} fillOpacity={pieced ? 1 : 0.16} />
@@ -130,9 +138,12 @@ export function PatternEditor({ snapshot, derived, onEdit }: { snapshot: BagStud
       <path d={pathFrom(shape.cut, x, y)} className={styles.patternCut} />
       {shape.stitch.map((points, index) => <path key={index} d={pathFrom(points, x, y, false)} className={styles.patternStitch} />)}
 
-      {french ? [[cut, cut, 0, 0], [plan.cutWidth - cut, cut, plan.cutWidth, 0], [cut, plan.cutHeight - cut, 0, plan.cutHeight], [plan.cutWidth - cut, plan.cutHeight - cut, plan.cutWidth, plan.cutHeight]].map(([ix, iy, ox, oy], index) => (
-        <path key={index} className={styles.patternPinch} d={`M ${x(ix)} ${y(oy)} L ${x(ix)} ${y(iy)} L ${x(ox)} ${y(iy)}`} />
-      )) : null}
+      {shape.pinches.map((pinch, index) => (
+        <g key={index} className={styles.patternPinch}>
+          <rect x={x(pinch.x)} y={y(pinch.y)} width={pinch.w * scale} height={pinch.h * scale} />
+          <path d={`M ${x(pinch.x)} ${y(plan.cutHeight / 2)} h ${pinch.w * scale}`} />
+        </g>
+      ))}
 
       {hasHandles ? (
         <g className={styles.patternStrap} clipPath={`url(#${uid}clip)`}>
@@ -150,8 +161,10 @@ export function PatternEditor({ snapshot, derived, onEdit }: { snapshot: BagStud
         <path d={`M ${right + 24} ${top} V ${bottom} M ${right + 19} ${top} h 10 M ${right + 19} ${bottom} h 10`} />
         <text x={(left + right) / 2} y={top - 31}>{inches(plan.cutWidth)}</text>
         <text x={right + 35} y={(top + bottom) / 2} textAnchor="start" dominantBaseline="middle" style={{ textAnchor: "start" }}>{inches(plan.cutHeight)}</text>
-        <text x={x(cut / 2)} y={bottom + 20}>{inches(cut)} {french ? "pinch" : "square"}</text>
-        {VIEW.width < 560 ? null : <text x={(left + right) / 2} y={bottom + (VIEW.height < 420 ? 20 : 46)} className={styles.patternNote}>
+        {halfway
+          ? <text x={x(cut + (french ? plan.seamAllowance : 0)) + 10} y={(top + bottom) / 2} dominantBaseline="middle" style={{ textAnchor: "start" }}>{french ? `${inches(cut * 2)} pinch` : `${inches(notch.depth)} × ${inches(notch.height)} notch`}</text>
+          : <text x={x(cut / 2)} y={bottom + 20}>{inches(cut)} square</text>}
+        {VIEW.width < 560 ? null : <text x={(left + right) / 2} y={bottom + (VIEW.height < 420 || halfway ? 24 : 46)} className={styles.patternNote}>
           {boxy ? "Cut 2 outer and 2 lining" : composition.design.mode === "solid" && !composition.design.contrastEnabled ? "Cut 2 outer and 2 lining" : "Piece and trim 2 outer, cut 2 lining"}
         </text>}
         {hasHandles ? [handlePlan.rawLeftCenter, handlePlan.rawRightCenter].map((center, index) => (
@@ -160,11 +173,11 @@ export function PatternEditor({ snapshot, derived, onEdit }: { snapshot: BagStud
         {boxy ? <text x={(left + right) / 2} y={top + Math.max(26, plan.seamAllowance * scale + 18)} className={styles.patternNote}>zipper edge</text> : null}
       </g>
 
-      <g {...gripProps("left", "Cut width, left edge", plan.cutWidth, ...limits.cutWidth)} transform={`translate(${x(boxy ? 0 : plan.leftTopInset / 2)} ${(top + bottom) / 2})`}><rect x="-22" y="-26" width="44" height="52" /><rect x="-5" y="-17" width="10" height="34" rx="5" /></g>
-      <g {...gripProps("right", "Cut width, right edge", plan.cutWidth, ...limits.cutWidth)} transform={`translate(${x(boxy ? plan.cutWidth : plan.cutWidth - plan.rightTopInset / 2)} ${(top + bottom) / 2})`}><rect x="-22" y="-26" width="44" height="52" /><rect x="-5" y="-17" width="10" height="34" rx="5" /></g>
+      <g {...gripProps("left", "Cut width, left edge", plan.cutWidth, ...limits.cutWidth)} transform={`translate(${x(boxy ? 0 : plan.leftTopInset / 2)} ${sideGripY})`}><rect x="-22" y="-26" width="44" height="52" /><rect x="-5" y="-17" width="10" height="34" rx="5" /></g>
+      <g {...gripProps("right", "Cut width, right edge", plan.cutWidth, ...limits.cutWidth)} transform={`translate(${x(boxy ? plan.cutWidth : plan.cutWidth - plan.rightTopInset / 2)} ${sideGripY})`}><rect x="-22" y="-26" width="44" height="52" /><rect x="-5" y="-17" width="10" height="34" rx="5" /></g>
       <g {...gripProps("top", "Cut height, top edge", plan.cutHeight, ...limits.cutHeight)} transform={`translate(${(left + right) / 2} ${top})`}><rect x="-26" y="-22" width="52" height="44" /><rect x="-17" y="-5" width="34" height="10" rx="5" /></g>
       <g {...gripProps("bottom", "Cut height, bottom edge", plan.cutHeight, ...limits.cutHeight)} transform={`translate(${(left + right) / 2} ${bottom})`}><rect x="-26" y="-22" width="52" height="44" /><rect x="-17" y="-5" width="34" height="10" rx="5" /></g>
-      <g {...gripProps("corner", french ? "Corner pinch depth" : "Corner square", cut, ...limits.cornerCut)} transform={`translate(${x(plan.cutWidth - cut)} ${y(plan.cutHeight - cut)})`}><rect x="-22" y="-22" width="44" height="44" /><circle r="9" /></g>
+      <g {...gripProps("corner", french ? "Corner pinch depth" : halfway ? "Corner notch" : "Corner square", cut, ...limits.cornerCut)} transform={`translate(${x(gripAt.x)} ${y(gripAt.y)})`}><rect x="-22" y="-22" width="44" height="44" /><circle r="9" /></g>
       {boxy ? null : (
         <>
           <g {...gripProps("taper-left", "Taper, top left", plan.leftTopInset, -3, clamp(plan.cutWidth / 3, 0, 20))} transform={`translate(${x(plan.leftTopInset)} ${top})`}><rect x="-22" y="-22" width="44" height="44" /><path d="M0 -11 L11 0 L0 11 L-11 0 Z" /></g>

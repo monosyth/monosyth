@@ -1,4 +1,5 @@
 import type { BagStudioSnapshot } from "@/lib/sewing/bag-studio-storage";
+import { boxyEndNotch } from "@/lib/sewing/boxy-bag";
 import { panelOutline, pathFrom } from "@/lib/sewing/panel-outline";
 import type { DerivedBag } from "./derive";
 import { inches } from "./format";
@@ -22,22 +23,20 @@ function panelMarkup(snapshot: BagStudioSnapshot, derived: DerivedBag, name: str
   const same = (value: number) => value;
   const cx = (shape.minX + shape.maxX) / 2;
   const c = plan.cornerCut;
+  const notch = boxyEndNotch(plan);
   const seams = [
     ...composition.columnSeams.map((x) => `M ${shape.minX + x} 0 V ${composition.contrastJoinY ?? plan.cutHeight}`),
     ...composition.rowSeams.map((y) => `M ${shape.minX} ${y} H ${shape.maxX}`),
     ...(composition.contrastJoinY === null ? [] : [`M ${shape.minX} ${composition.contrastJoinY} H ${shape.maxX}`]),
   ].join(" ");
-  const pinch = french
-    ? [[c, c, 0, 0], [plan.cutWidth - c, c, plan.cutWidth, 0], [c, plan.cutHeight - c, 0, plan.cutHeight], [plan.cutWidth - c, plan.cutHeight - c, plan.cutWidth, plan.cutHeight]]
-      .map(([ix, iy, ox, oy]) => `<path d="M ${ix} ${oy} V ${iy} H ${ox}" fill="none" stroke="#c27a24" stroke-width=".015" stroke-dasharray=".05 .07"/>`).join("")
-    : "";
+  const pinch = shape.pinches.map(({ x, y, w, h }) => `<path d="M ${x} ${y} h ${w} v ${h} h ${-w} Z M ${x} ${y + h / 2} h ${w}" fill="none" stroke="#c27a24" stroke-width=".015" stroke-dasharray=".05 .07"/>`).join("");
   const straps = hasHandles
     ? [handlePlan.rawLeftCenter, handlePlan.rawRightCenter].map((center) => `<rect x="${center - handlePlan.handleWidth / 2}" y="${handlePlan.rawRimY}" width="${handlePlan.handleWidth}" height="${handlePlan.handleAttachmentDepth}" fill="none" stroke="#c27a24" stroke-width=".018" stroke-dasharray=".1 .07"/>`).join("")
     : "";
   const lines = [
     escape(name.trim() || "Bag panel"),
     `Cut ${inches(plan.boundingCutWidth)} × ${inches(plan.cutHeight)}, ${inches(plan.seamAllowance)} seams included`,
-    boxy ? (french ? "Outer and lining, 2 each. Leave the corners whole" : `Outer and lining, 2 each. ${inches(c)} corners removed`) : `Outer and lining, 2 each. ${inches(c)} corners removed`,
+    boxy ? (french ? "Outer and lining, 2 each. Leave the panel whole" : plan.boxyZipper === "halfway" ? `Outer and lining, 2 each. ${inches(notch.depth)} × ${inches(notch.height)} end notches removed` : `Outer and lining, 2 each. ${inches(c)} corners removed`) : `Outer and lining, 2 each. ${inches(c)} corners removed`,
   ];
   const size = Math.max(0.12, Math.min(0.24, (shape.maxX - shape.minX) / 42));
   return {

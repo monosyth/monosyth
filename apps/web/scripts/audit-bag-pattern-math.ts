@@ -20,6 +20,8 @@ import {
 import { calculateRecessedZipperKit } from "../src/lib/sewing/recessed-zipper";
 import { calculateToteHandlePlan } from "../src/lib/sewing/tote-handle";
 import { calculateFrenchCornerPlan } from "../src/lib/sewing/corner-construction";
+import { boxyEndNotch } from "../src/lib/sewing/boxy-bag";
+import { panelOutline } from "../src/lib/sewing/panel-outline";
 import { starters } from "../src/components/app/bag-studio/constants";
 import { deriveBag } from "../src/components/app/bag-studio/derive";
 
@@ -463,6 +465,40 @@ const caddy = deriveBag({ ...caddyStarter.snapshot, boxyBoxingMethod: "pinch-fre
 const caddyText = caddy.steps.flatMap((step) => step.body).join(" ");
 yes(caddyText.includes("mark a 5 1/2″ line"), "French steps use the compensated pinch line for a 6 inch box");
 yes(caddyText.includes("16 1/2″ by 10 1/2″ piece of fusible fleece"), "French steps use the fleece size, not the panel size");
+
+// Halfway zipper: follow the fabric instead of trusting the formula.
+// A tube of two panels is sewn flat with the zipper over the bottom seam, then each corner is boxed at the fold.
+for (const seam of [0.25, 0.375, 0.5]) for (const [length, width, height] of [[8, 5, 3.5], [11, 6, 5], [9, 4.5, 4.5], [7, 2.5, 6], [12, 9, 2.5]]) {
+  const draft = draftFromFinishedBoxyBag({ length, width, height, seamAllowance: seam, boxyZipper: "halfway" });
+  const bag = calculateBoxyBagPlan(draft, "halfway");
+  const flatLength = draft.cutWidth - seam * 2, flatWidth = draft.cutHeight - seam * 2, pinch = draft.cornerCut;
+  near(bag.finishedBaseWidth, length, "halfway length round trip");
+  near(bag.finishedDepth, width, "halfway width round trip");
+  near(bag.finishedHeight, height, "halfway height round trip");
+  near(flatLength - pinch * 2, bag.finishedBaseWidth, "each pinch takes its depth off both ends of the tube");
+  near(flatWidth - pinch * 2, bag.finishedDepth, "what is left between the pinches is the width of the top and bottom");
+  near(pinch * 2, bag.finishedHeight, "the pinch stands up as the wall");
+  const { finishedBaseWidth: L, finishedDepth: D, finishedHeight: H } = bag;
+  near(2 * (L * D + L * H + D * H), 2 * flatLength * flatWidth - 8 * pinch * pinch, "the fabric left after boxing covers the whole box");
+  near(bag.finishedFlatWidth, draft.cutWidth, "the zipper runs the full length of the panel");
+  // The notch closes onto itself: the edge through the fold must equal the two edges that meet at the end seam.
+  const notch = boxyEndNotch(bag);
+  near(notch.height, 2 * (notch.depth - seam), "both sides of every notch are the same length when it closes");
+  near(notch.depth, height / 2, "the notch reaches half the height in from the end");
+  near(notch.height + seam * 2, height, "a closed notch sews to the full height of the bag");
+  // Same box, zipper along the top: same length, the corner now makes the width.
+  const top = calculateBoxyBagPlan(draftFromFinishedBoxyBag({ length, width, height, seamAllowance: seam }), "top");
+  near(top.finishedDepth, width, "top-zipper width"); near(top.finishedHeight, height, "top-zipper height");
+  for (const [plan, boxing] of [[bag, "pinch-french-seam"], [bag, "four-corner-cut"], [top, "four-corner-cut"]] as const) {
+    const shape = panelOutline(plan, "four-corner-boxy", boxing);
+    const area = Math.abs(shape.cut.reduce((sum, p, i) => { const q = shape.cut[(i + 1) % shape.cut.length]; return sum + p.x * q.y - q.x * p.y; }, 0)) / 2;
+    near(area, plan.cutWidth * plan.cutHeight - shape.corners.reduce((sum, corner) => sum + corner.w * corner.h, 0), "the outline removes exactly its corners");
+    yes(shape.pinches.every((p) => Math.abs(p.y + p.h / 2 - plan.cutHeight / 2) < 0.0001), "pinches are centered on the fold");
+  }
+}
+// A pinched 12 × 9 is 3 1/2 tall and 5 deep, not the other way around.
+const pinched = calculateBoxyBagPlan({ ...draftFromFinishedBoxyBag({ length: 8, width: 5, height: 3.5, seamAllowance: 0.25, boxyZipper: "halfway" }) }, "halfway");
+near(pinched.cutWidth, 12, "pinched makeup bag cut length"); near(pinched.cutHeight, 9, "pinched makeup bag cut width");
 
 process.stdout.write(`${checks} sewing-math checks passed\n`);
 
