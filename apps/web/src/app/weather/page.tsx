@@ -2691,20 +2691,6 @@ function buildRecentSummaryRows(data: WeatherOverview): SummaryRow[] {
   ].filter((row): row is SummaryRow => row !== null);
 }
 
-function buildMastheadRows(data: WeatherOverview, view: WeatherDashboardView): FactRow[] {
-  return [
-    { label: "Station", value: data.station.name || "Unknown station" },
-    { label: "View", value: getViewMeta(view).label },
-    { label: "Software", value: "Ambient Weather + Firestore + NOAA" },
-    {
-      label: "Last report",
-      value: data.station.lastObservationAt || formatWeatherLong(data.fetchedAt),
-    },
-    { label: "Loaded", value: `${data.observationCount} observations` },
-    { label: "History", value: formatSpan(data.timeRange.spanMs) },
-  ];
-}
-
 function buildStationDetailRows(data: WeatherOverview, notice?: string): FactRow[] {
   const coordinates = resolveDisplayCoordinates(data);
 
@@ -3044,23 +3030,6 @@ function shiftTimestampByYears(timestamp: number, years: number) {
   const value = new Date(timestamp);
   value.setUTCFullYear(value.getUTCFullYear() + years);
   return value.getTime();
-}
-
-function buildHeaderMeta(
-  data: WeatherOverview,
-  coordinates: { latitude: number; longitude: number },
-) {
-  const parts = [];
-
-  if (data.station.location) {
-    parts.push(data.station.location);
-  }
-
-  parts.push(
-    `${formatCoordinate(coordinates.latitude, "N", "S")} | ${formatCoordinate(coordinates.longitude, "E", "W")}`,
-  );
-
-  return parts.join(" | ");
 }
 
 function resolveDisplayCoordinates(data: WeatherOverview) {
@@ -3709,11 +3678,6 @@ function formatDayKey(value: string | number | Date) {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date(value));
-}
-
-function formatCoordinate(value: number, positive: string, negative: string) {
-  const suffix = value >= 0 ? positive : negative;
-  return `${Math.abs(value).toFixed(4)} ${suffix}`;
 }
 
 function formatSpan(spanMs: number) {

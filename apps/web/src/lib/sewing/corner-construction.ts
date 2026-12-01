@@ -1,7 +1,5 @@
 import { formatInches } from "./bag-pattern";
 
-export type BagCornerMethod = "precut-square" | "pinch-french";
-
 export type FrenchCornerPlan = {
   targetSpan: number;
   targetHeight: number;

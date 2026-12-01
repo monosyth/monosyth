@@ -1,8 +1,4 @@
-import {
-  calculatePanelStitchGeometry,
-  formatInches,
-  type BagPatternPlan,
-} from "@/lib/sewing/bag-pattern";
+import { calculatePanelStitchGeometry, type BagPatternPlan } from "@/lib/sewing/bag-pattern";
 
 export type HandleMaterial = "webbing" | "fabric";
 
@@ -219,8 +215,4 @@ export function calculateToteHandlePlan(
     warnings,
     advisories,
   };
-}
-
-export function handlePlacementInstruction(plan: ToteHandlePlan) {
-  return `From each finished front-corner fold, measure ${formatInches(plan.handleInset)} toward the panel center and draw a vertical handle centerline. Center the ${formatInches(plan.handleWidth)}-wide handle on each line from the finished rim down ${formatInches(plan.handleAttachmentDepth)}.`;
 }

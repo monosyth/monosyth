@@ -43,18 +43,6 @@ export type BagPatternPlan = BagPatternDraft & {
   warnings: string[];
 };
 
-export type FabricLayout = {
-  fabricWidth: number;
-  usableWidth: number;
-  pieceWidth: number;
-  pieceHeight: number;
-  piecesAcross: 0 | 1 | 2;
-  rows: number;
-  lengthInches: number;
-  buyYards: number;
-  fits: boolean;
-};
-
 export type FatQuarterPieceLayout = {
   usableWidth: number;
   usableLength: number;
@@ -344,49 +332,6 @@ export function draftFromFinishedSize({
   };
 }
 
-export function calculateBodyFabricLayout(
-  plan: BagPatternPlan,
-): FabricLayout {
-  const selvageReserve = 2;
-  const usableWidth = Math.max(0, plan.fabricWidth - selvageReserve);
-  const pieceWidth = plan.boundingCutWidth;
-  const pieceHeight = plan.cutHeight;
-  const gap = 0.5;
-  const edgeReserve = 1;
-
-  if (pieceWidth > usableWidth) {
-    return {
-      fabricWidth: plan.fabricWidth,
-      usableWidth,
-      pieceWidth,
-      pieceHeight,
-      piecesAcross: 0,
-      rows: 0,
-      lengthInches: 0,
-      buyYards: 0,
-      fits: false,
-    };
-  }
-
-  const piecesAcross =
-    pieceWidth * 2 + gap <= usableWidth ? (2 as const) : (1 as const);
-  const rows = piecesAcross === 2 ? 1 : 2;
-  const lengthInches = rows * pieceHeight + (rows - 1) * gap + edgeReserve;
-  const buyYards = Math.ceil(lengthInches / 4.5) / 8;
-
-  return {
-    fabricWidth: plan.fabricWidth,
-    usableWidth,
-    pieceWidth,
-    pieceHeight,
-    piecesAcross,
-    rows,
-    lengthInches,
-    buyYards,
-    fits: true,
-  };
-}
-
 export function calculateFatQuarterPieceLayout({
   usableWidth,
   usableLength,
@@ -466,10 +411,6 @@ export function calculateFatQuarterPieceLayout({
       : 0,
     fits,
   };
-}
-
-export function formatDecimal(value: number, places = 2) {
-  return Number(value.toFixed(places)).toString();
 }
 
 export function formatInches(value: number, denominator = 16) {

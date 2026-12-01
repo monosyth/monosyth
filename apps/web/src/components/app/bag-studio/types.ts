@@ -1,5 +1,3 @@
-import type { BagClosure, BagPatternPlan } from "@/lib/sewing/bag-pattern";
-import type { OuterPanelComposition } from "@/lib/sewing/panel-composition";
 import type { BagStudioClosureOptions } from "@/lib/sewing/bag-studio-storage";
 import type { ToteHandleOptions } from "@/lib/sewing/tote-handle";
 
@@ -19,10 +17,4 @@ export type CutPiece = {
   note: string;
   /** Straps and tabs can turn on the fabric without changing how the bag looks. */
   canRotate: boolean;
-};
-
-export type BagGeometry = {
-  plan: BagPatternPlan;
-  composition: OuterPanelComposition;
-  closure: BagClosure;
 };

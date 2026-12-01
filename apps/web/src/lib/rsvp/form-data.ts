@@ -76,11 +76,6 @@ export const RSVP_IMAGE_LIBRARY: RSVPImageAsset[] = [
   },
 ];
 
-export function getRsvpImageByUrl(url: string | undefined) {
-  if (!url) return undefined;
-  return RSVP_IMAGE_LIBRARY.find((asset) => asset.url === url);
-}
-
 /**
  * Rich guidebook content attached to an event. Full shape defined in
  * @/lib/rsvp/event-content. We declare it as an optional `unknown` here so

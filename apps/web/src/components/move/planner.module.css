@@ -295,15 +295,6 @@
 .section {
   margin-top: 2rem;
 }
-.datePreview {
-  padding: 1rem;
-  background: var(--move-paper);
-  border-left: 3px solid var(--move-oxblood);
-}
-.datePreview ul {
-  margin: 0.5rem 0;
-  padding-left: 1.25rem;
-}
 .danger {
   color: #823524 !important;
 }

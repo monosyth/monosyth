@@ -482,7 +482,7 @@
   .printArt { align-self: start; border-radius: 8pt; background: #efe9de; overflow: hidden; }
   .printArt svg { display: block; width: 100%; max-height: none; padding: 4pt; }
   .print .diagramNote { font-size: 20px; stroke: #efe9de; }
-  .print td:nth-child(3):not(:last-child), .print td:nth-child(4):not(:last-child), .printTight { white-space: nowrap; }
+  .print td:nth-child(3):not(:last-child), .print td:nth-child(4):not(:last-child) { white-space: nowrap; }
   .printText { display: grid; align-content: start; gap: 4pt; }
   .printText h4 { display: flex; align-items: center; gap: 7pt; margin: 0 0 1pt; font-size: 12.5pt; font-weight: 600; line-height: 1.2; }
   .printText h4 span { display: grid; place-items: center; flex: none; width: 17pt; height: 17pt; border-radius: 50%; background: #1e1b16; color: #fff; font-size: 9.5pt; }

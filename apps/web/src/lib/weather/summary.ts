@@ -872,23 +872,6 @@ function buildPeriodMatricesFromDayMap(
   );
 }
 
-// Backwards-compatible API used elsewhere in the page; just delegates to the
-// week/month view builders so the single aggregation pass is shared.
-export function buildWeatherPeriodMatrices(
-  observations: WeatherObservation[],
-  view: "week" | "month",
-): WeatherPeriodMatrix[] {
-  if (!observations.length) {
-    return [];
-  }
-
-  if (view === "week") {
-    return buildWeatherWeekView(observations, 0).matrices;
-  }
-
-  return buildWeatherMonthView(observations, 0).matrices;
-}
-
 export type WeatherMonthView = {
   matrices: WeatherPeriodMatrix[];
   calendar: WeatherMonthCalendar;
@@ -926,18 +909,6 @@ function buildMonthViewWithDayMap(
   const matrices = buildPeriodMatricesFromDayMap(dayMap, columns, "month");
 
   return { matrices, calendar };
-}
-
-export function buildWeatherMonthCalendar(
-  observations: WeatherObservation[],
-  monthOffset = 0,
-): WeatherMonthCalendar | null {
-  if (!observations.length && monthOffset === 0) {
-    return null;
-  }
-
-  const { dayMap } = aggregateObservations(observations);
-  return buildMonthCalendarWithDayMap(dayMap, monthOffset);
 }
 
 function buildMonthCalendarWithDayMap(

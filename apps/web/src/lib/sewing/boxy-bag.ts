@@ -1,9 +1,4 @@
-import {
-  formatInches,
-  type BagBoxyZipper,
-  type BagPatternDraft,
-  type BagPatternPlan,
-} from "@/lib/sewing/bag-pattern";
+import { type BagBoxyZipper, type BagPatternDraft, type BagPatternPlan } from "@/lib/sewing/bag-pattern";
 
 export type FinishedBoxyBagSize = {
   length: number;
@@ -180,12 +175,4 @@ export function boxyEndNotch(plan: BagPatternPlan) {
     height: Math.max(0, (plan.cornerCut - plan.seamAllowance) * 2),
     middle: plan.cutHeight / 2,
   };
-}
-
-export function boxyBagFormulaText(plan: BagPatternPlan) {
-  return [
-    `Length: ${formatInches(plan.cutWidth)} cut − 2 × ${formatInches(plan.cornerCut)} corner − 2 × ${formatInches(plan.seamAllowance)} seam = ${formatInches(plan.finishedBaseWidth)}`,
-    `${plan.boxyZipper === "halfway" ? "Width" : "Height"}: ${formatInches(plan.cutHeight)} cut − 2 × ${formatInches(plan.cornerCut)} corner − 2 × ${formatInches(plan.seamAllowance)} seam = ${formatInches(plan.boxyZipper === "halfway" ? plan.finishedDepth : plan.finishedHeight)}`,
-    `${plan.boxyZipper === "halfway" ? "Height" : "Width"}: 2 × ${formatInches(plan.cornerCut)} corner = ${formatInches(plan.cornerCut * 2)}`,
-  ];
 }

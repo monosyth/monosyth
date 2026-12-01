@@ -76,212 +76,10 @@
   color: #fff;
 }
 
-.headerInner {
-  margin: 0 auto;
-  max-width: 80rem;
-  padding: 0.8rem 1rem 0.75rem;
-}
-
-.heroGrid {
-  display: grid;
-  gap: 0.85rem;
-}
-
-.heroMain {
-  display: grid;
-  gap: 0.9rem;
-}
-
-.heroEyebrow {
-  margin: 0;
-  font-size: 0.875rem;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: rgb(255 255 255 / 0.78);
-}
-
-.heroTitle {
-  margin-top: 0.25rem;
-  max-width: 56rem;
-  font-size: 1.8rem;
-  font-weight: 400;
-  line-height: 0.98;
-  letter-spacing: -0.04em;
-}
-
-.heroTitleLink {
-  color: inherit;
-  text-decoration: none;
-  transition: opacity 160ms ease;
-}
-
-.heroTitleLink:hover {
-  opacity: 0.9;
-}
-
-.heroMeta {
-  margin-top: 0.2rem;
-  max-width: 56rem;
-  font-size: 0.9rem;
-  font-weight: 400;
-  line-height: 1.4;
-  color: rgb(255 255 255 / 0.9);
-}
-
-.mapLink {
-  text-decoration-line: underline;
-  text-decoration-color: rgb(255 255 255 / 0.55);
-  text-underline-offset: 0.25rem;
-}
-
-.mapLink:hover {
-  text-decoration-color: #fff;
-}
-
-.heroSummaryRow {
-  display: grid;
-  gap: 0.55rem;
-}
-
-.heroPageCopy {
-  display: grid;
-  gap: 0.2rem;
-}
-
-.heroHeadingRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.65rem 1rem;
-}
-
-.heroSectionTitle {
-  margin-top: 0;
-  font-size: 1.18rem;
-  font-weight: 400;
-  letter-spacing: -0.03em;
-}
-
-.heroCurrentTemp {
-  margin: 0;
-  font-size: 1.28rem;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: rgb(255 255 255 / 0.96);
-}
-
-.heroTimestamp {
-  margin-top: 0;
-  font-size: 0.875rem;
-  color: rgb(255 255 255 / 0.84);
-}
-
-.heroSidebar {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.heroSidebarGrid {
-  display: grid;
-  gap: 0.65rem;
-}
-
-.mastheadTable {
-  display: none;
-  width: 100%;
-  border-collapse: collapse;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  background: var(--teal-600);
-  text-align: left;
-  font-size: 0.875rem;
-}
-
-.mastheadRow {
-  border-bottom: 1px solid rgb(255 255 255 / 0.18);
-}
-
-.mastheadRow:last-child {
-  border-bottom: 0;
-}
-
-.mastheadHeaderCell {
-  width: 38%;
-  padding: 0.45rem 0.8rem;
-  padding-right: 0.75rem;
-  font-weight: 600;
-  color: rgb(255 255 255 / 0.92);
-}
-
-.mastheadValueCell {
-  padding: 0.45rem 0.8rem;
-  color: rgb(255 255 255 / 0.84);
-}
-
-.webcamCard {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  align-items: stretch;
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  background: var(--teal-600);
-  transition: border-color 160ms ease;
-}
-
-.webcamCard:hover {
-  border-color: rgb(255 255 255 / 0.3);
-}
-
-.webcamCard:focus-visible {
-  border-color: #fff;
-  outline: 2px solid #f4d24f;
-  outline-offset: 2px;
-}
-
-.webcamFrame {
-  min-height: 5rem;
-  overflow: hidden;
-  background: var(--teal-500);
-}
-
 .webcamImage {
   height: 100%;
   width: 100%;
   object-fit: cover;
-}
-
-.webcamFallback {
-  display: flex;
-  height: 100%;
-  min-height: inherit;
-  align-items: center;
-  justify-content: center;
-  padding: 0.75rem;
-  text-align: center;
-  font-size: 0.875rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgb(255 255 255 / 0.78);
-}
-
-.webcamCardBody {
-  align-self: center;
-  padding: 0.45rem 0.65rem 0.55rem;
-  text-align: left;
-}
-
-.webcamCardEyebrow {
-  font-size: 0.875rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgb(255 255 255 / 0.7);
-}
-
-.webcamCardNote {
-  margin-top: 0.18rem;
-  font-size: 0.875rem;
-  line-height: 1.3;
-  color: rgb(255 255 255 / 0.92);
 }
 
 .tabShell {
@@ -427,153 +225,6 @@
   color: rgb(255 255 255 / 0.94);
 }
 
-.tabStatusDot {
-  height: 0.52rem;
-  width: 0.52rem;
-  border-radius: 999px;
-  background: #f4d24f;
-  box-shadow: 0 0 0 0 rgb(244 210 79 / 0.55);
-  animation: weatherTabBeacon 1.15s ease-out infinite;
-}
-
-.tabStatusTrack {
-  position: relative;
-  margin-top: 0.45rem;
-  height: 0.28rem;
-  width: 100%;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.12);
-}
-
-.tabStatusBar {
-  position: absolute;
-  inset: 0 auto 0 -32%;
-  width: 32%;
-  border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    rgb(244 210 79 / 0),
-    rgb(244 210 79 / 0.92),
-    rgb(255 255 255 / 0.98)
-  );
-  animation: weatherTabSweep 1.05s linear infinite;
-}
-
-.tabLoadingOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: grid;
-  place-items: center;
-  padding: 1.25rem;
-  background: rgb(10 28 24 / 0.24);
-  backdrop-filter: blur(3px);
-}
-
-.tabLoadingOverlayCard {
-  width: min(27rem, 100%);
-  border: 1px solid rgb(255 255 255 / 0.18);
-  background:
-    radial-gradient(circle at top, rgb(255 255 255 / 0.1), transparent 48%),
-    linear-gradient(160deg, rgb(15 118 110 / 0.98), rgb(17 94 89 / 0.98));
-  box-shadow:
-    0 1.5rem 3.5rem rgb(15 23 42 / 0.24),
-    0 0 0 1px rgb(255 255 255 / 0.06);
-  padding: 1rem 1rem 0.95rem;
-  color: #fff;
-}
-
-.tabLoadingOverlayTop {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-}
-
-.tabLoadingOverlayCopyBlock {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.tabLoadingOverlayEyebrow {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: rgb(255 255 255 / 0.72);
-}
-
-.tabLoadingOverlayTitle {
-  margin-top: 0.32rem;
-  font-size: 1.1rem;
-  font-weight: 400;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-}
-
-.tabLoadingOverlayCopy {
-  margin-top: 0.28rem;
-  font-size: 0.875rem;
-  line-height: 1.35;
-  color: rgb(255 255 255 / 0.86);
-}
-
-.tabLoadingOverlayCard .tabStatusTrack {
-  margin-top: 0.9rem;
-}
-
-.tabLoadingRadar {
-  position: relative;
-  flex: 0 0 auto;
-  height: 4rem;
-  width: 4rem;
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: 999px;
-  background:
-    radial-gradient(circle at center, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02) 58%, transparent 62%),
-    rgb(255 255 255 / 0.05);
-}
-
-.tabLoadingRadarRing {
-  position: absolute;
-  inset: 0.58rem;
-  border: 1px solid rgb(255 255 255 / 0.3);
-  border-radius: 999px;
-  animation: weatherRadarPulse 1.6s ease-out infinite;
-}
-
-.tabLoadingRadarRingInner {
-  inset: 1.2rem;
-  animation-delay: 0.45s;
-}
-
-.tabLoadingRadarSweep {
-  position: absolute;
-  inset: -22%;
-  background: conic-gradient(
-    from 0deg,
-    rgb(244 210 79 / 0),
-    rgb(244 210 79 / 0.82) 16%,
-    rgb(255 255 255 / 0.12) 22%,
-    rgb(244 210 79 / 0) 30%
-  );
-  animation: weatherRadarSweep 1.25s linear infinite;
-}
-
-.tabLoadingRadarDot {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  height: 0.4rem;
-  width: 0.4rem;
-  border-radius: 999px;
-  background: #f4d24f;
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 0.45rem rgb(244 210 79 / 0.7);
-}
-
 .contentShell {
   margin: 0 auto;
   max-width: 80rem;
@@ -587,57 +238,6 @@
 
   to {
     opacity: 1;
-  }
-}
-
-@keyframes weatherTabBeacon {
-  0% {
-    box-shadow: 0 0 0 0 rgb(244 210 79 / 0.55);
-  }
-
-  70% {
-    box-shadow: 0 0 0 0.55rem rgb(244 210 79 / 0);
-  }
-
-  100% {
-    box-shadow: 0 0 0 0 rgb(244 210 79 / 0);
-  }
-}
-
-@keyframes weatherTabSweep {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(420%);
-  }
-}
-
-@keyframes weatherRadarPulse {
-  0% {
-    opacity: 0.35;
-    transform: scale(0.96);
-  }
-
-  70% {
-    opacity: 0.9;
-    transform: scale(1.02);
-  }
-
-  100% {
-    opacity: 0.35;
-    transform: scale(0.96);
-  }
-}
-
-@keyframes weatherRadarSweep {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
   }
 }
 
@@ -717,45 +317,11 @@
 }
 
 @media (min-width: 640px) {
-  .headerInner,
   .tabInner,
   .contentShell,
   .stateShell {
     padding-left: 2rem;
     padding-right: 2rem;
-  }
-
-  .heroTitle {
-    font-size: 2.4rem;
-  }
-
-  .heroMeta {
-    font-size: 1rem;
-  }
-
-  .heroSectionTitle {
-    font-size: 1.6rem;
-  }
-
-  .heroCurrentTemp {
-    font-size: 1.75rem;
-  }
-
-  .heroTimestamp {
-    font-size: 0.9rem;
-  }
-
-  .mastheadTable {
-    display: table;
-    font-size: 0.88rem;
-  }
-
-  .webcamCard {
-    grid-template-columns: 12rem minmax(0, 1fr);
-  }
-
-  .webcamFrame {
-    min-height: 7rem;
   }
 
   .primaryTab {
@@ -768,63 +334,11 @@
 }
 
 @media (min-width: 1024px) {
-  .headerInner,
   .tabInner,
   .contentShell,
   .stateShell {
     padding-left: 2.5rem;
     padding-right: 2.5rem;
-  }
-
-  .heroGrid {
-    grid-template-columns: minmax(21rem, 0.9fr) minmax(31rem, 1.1fr);
-    align-items: stretch;
-  }
-
-  .heroTitle {
-    font-size: 2.2rem;
-  }
-
-  .heroMeta {
-    font-size: 0.98rem;
-  }
-
-  .heroSidebar {
-    width: 100%;
-    justify-self: end;
-  }
-
-  .heroSidebarGrid {
-    grid-template-columns: minmax(0, 1.22fr) minmax(18rem, 0.78fr);
-    align-items: stretch;
-  }
-
-  .mastheadTable {
-    height: 100%;
-    text-align: left;
-  }
-
-  .mastheadHeaderCell {
-    text-align: left;
-  }
-
-  .webcamCardBody {
-    text-align: left;
-  }
-
-  .webcamCard {
-    display: block;
-  }
-
-  .webcamFrame {
-    aspect-ratio: 16 / 9.5;
-    min-height: 0;
-  }
-}
-
-@media (min-width: 1280px) {
-  .heroGrid {
-    grid-template-columns: minmax(22rem, 0.82fr) minmax(34rem, 1.18fr);
   }
 }
 
@@ -1261,11 +775,6 @@
   color: var(--vibe-ink);
 }
 
-.calendarDayInkInverse {
-  color: #f8fafc;
-  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.35);
-}
-
 .calendarDayHeader {
   display: flex;
   align-items: flex-start;
@@ -1300,12 +809,6 @@
   align-items: center;
   justify-content: center;
   height: 2.1rem;
-}
-
-.calendarDayConditionIcon {
-  width: 2rem;
-  height: 2rem;
-  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.2));
 }
 
 .calendarDayTemps {
@@ -1797,14 +1300,6 @@
 
 /* ---------- Floating accents (small details that make it feel fun) ---------- */
 
-.sparkleAccent {
-  position: absolute;
-  width: 2.4rem;
-  height: 2.4rem;
-  pointer-events: none;
-  opacity: 0.7;
-}
-
 /* ---------- Daylight forecast ---------- */
 
 .daylightForecastDays {
@@ -1921,9 +1416,7 @@
     scroll-behavior: auto;
   }
 
-  .tabPending,
-  .tabStatusBar,
-  .page :global(.animate-pulse) {
+  .tabPending {
     animation: none;
   }
 }
@@ -1942,8 +1435,6 @@
 .observatoryEyebrow { font-size: 14px; letter-spacing:.05em; color:#81917b; margin-bottom:8px; }
 .observatoryTitleRow h1 { font-size:36px; line-height:1.2; letter-spacing:-.055em; font-weight:400; }
 .observatoryTitleRow h1>span { font-weight: 400; color:#81917c; }
-.observatoryStationName { font-size: 14px; color:#6a7c64; text-align:right; }
-.observatoryStationName>span { display:block; margin-top:6px; color:#8a9784; font-size: 14px; }
 .tabShell { background:transparent; border-top:0; border-bottom:1px solid #dce4da; }
 .tabInner { max-width:1360px; padding:0 32px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 24px; }
 .secondaryTabs { order:0; padding:0; gap:25px; }
@@ -1974,10 +1465,10 @@
 .cameraDisconnected span { font-size: 14px; margin-top:5px; }
 .cameraDisconnected small { font-size: 14px; margin-top:8px; color:#8f9f87; }
 @media(max-width:900px){.tabInner{gap:5px}.secondaryTabs{gap:20px}.primaryTab{padding:6px 9px}.observatoryTitleRow h1{font-size:32px}}
-@media(max-width:740px){.observatoryMasthead{padding:20px 18px 15px}.observatoryMapLink{font-size: 14px;max-width:105px;line-height:1.7;text-align:right}.observatoryBrand{font-size: 14px}.observatoryBrand b{font-size: 14px}.observatoryTitleRow{padding:25px 18px 22px;display:block}.observatoryTitleRow h1{font-size:31px}.observatoryStationName{display:none}.tabInner{padding:0 18px;display:flex;gap:4px;flex-direction:column;align-items:stretch}.secondaryTabs{gap:23px;overflow-x:auto}.secondaryTab{font-size: 14px;padding:12px 0;min-height:42px}.primaryTabs{padding:7px 0 10px;gap:7px}.primaryTab{padding:6px 14px}.contentShell{padding:19px 18px 45px}.instrumentDetails>summary{font-size: 14px}.instrumentDetails>summary>span:last-child{font-size: 14px}}
+@media(max-width:740px){.observatoryMasthead{padding:20px 18px 15px}.observatoryMapLink{font-size: 14px;max-width:105px;line-height:1.7;text-align:right}.observatoryBrand{font-size: 14px}.observatoryBrand b{font-size: 14px}.observatoryTitleRow{padding:25px 18px 22px;display:block}.observatoryTitleRow h1{font-size:31px}.tabInner{padding:0 18px;display:flex;gap:4px;flex-direction:column;align-items:stretch}.secondaryTabs{gap:23px;overflow-x:auto}.secondaryTab{font-size: 14px;padding:12px 0;min-height:42px}.primaryTabs{padding:7px 0 10px;gap:7px}.primaryTab{padding:6px 14px}.contentShell{padding:19px 18px 45px}.instrumentDetails>summary{font-size: 14px}.instrumentDetails>summary>span:last-child{font-size: 14px}}
 
 .primaryTabs,.secondaryTabs { min-width:0; max-width:100%; }
-.observatoryEyebrow,.observatoryMapLink,.observatoryStationName,.observatoryStationName>span,.secondaryTabInactive,.primaryTabInactive { color:#61765d; }
+.observatoryEyebrow,.observatoryMapLink,.secondaryTabInactive,.primaryTabInactive { color:#61765d; }
 .cameraDisconnected strong { font-size: 14px; }
 .cameraDisconnected span { color:#61715c; font-size: 14px; }
 .cameraDisconnected small { color:#6e7e66; font-size: 14px; }
@@ -1986,19 +1477,17 @@
 .loadingSky { min-height:390px; border-radius:14px; background:linear-gradient(145deg,#244b53,#66837c); display:flex; flex-direction:column; align-items:center; justify-content:center; color:#e8efdf; text-align:center; padding:25px; }
 .loadingSky p { font-size:16px; margin-top:22px; }
 .loadingSky small { font-size: 14px; opacity:.75; margin-top:7px; }
-.loadingOrbit { width:38px; height:38px; border-radius:50%; border:1px solid #dceaca40; border-top-color:#dceaca; animation:weatherRadarSweep 2s linear infinite; }
 .loadingInstruments { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-top:20px; }
 .loadingInstruments>div { border:1px solid #dbe3d5; border-radius:10px; padding:22px; }
 .loadingInstruments span,.loadingInstruments b { display:block; width:60%; height:8px; border-radius:5px; background:#dce5d5; }
 .loadingInstruments b { height:28px; width:70%; margin:18px 0; }
 @media(max-width:740px){.loadingInstruments{grid-template-columns:repeat(2,1fr)}}
-@media(prefers-reduced-motion:reduce){.loadingOrbit{animation:none}}
 
 /* Observatory typography and surfaces shared by every weather section. */
 .page {font-size:1rem;line-height:1.5;--weather-plot-card-background:#fafcf8;--weather-plot-card-border:#dce3db;--weather-plot-area-background:#fafcf8;--weather-plot-area-border:#dce3db;--weather-plot-axis-text:#526951;--weather-series-temperature:#a86942;--weather-series-year-high:#a86942;--weather-series-year-low:#4c718b;--weather-series-dewpoint:#7c7090;--weather-series-humidity:#437d78;--weather-series-wind:#4c718b;--weather-series-pressure:#55764f;--weather-series-solar:#9b7a3f;--weather-series-rain:#4c718b;--vibe-ink:#203a32;--vibe-ink-soft:#526951;}
 .observatoryBrand b {font-size:.875rem;letter-spacing:.1em;}
 .observatoryMapLink {font-size:.875rem;line-height:1.5;}
-.observatoryEyebrow,.observatoryStationName,.observatoryStationName>span {font-size:.875rem;}
+.observatoryEyebrow {font-size:.875rem;}
 .secondaryTab {font-size:1rem;min-height:48px;}
 .primaryTab {font-size:.9375rem;min-height:44px;}
 .instrumentDetails>summary {font-size:1.0625rem;flex-wrap:wrap;}
@@ -2006,30 +1495,24 @@
 .stateShell {background:#f2f5f0;color:#203a32;}
 .stateCard,.stationTrendCard {border:1px solid #dce3db;border-radius:12px;background:#fafcf8;}
 .stateHeader {background:#233f37;}
-.calendarCard,.matrixCard,.dailyClimateCard,.recordCard,.dayDetailCard,.emptySoft {background:#fafcf8;border-color:#dce3db;border-radius:12px;box-shadow:none;}
-.calendarDayInk,.calendarDayInkInverse {color:#203a32;text-shadow:none;}
+.matrixCard,.dailyClimateCard,.emptySoft {background:#fafcf8;border-color:#dce3db;border-radius:12px;box-shadow:none;}
+.calendarDayInk {color:#203a32;text-shadow:none;}
 .matrixCardUnit,.matrixTable thead th,.dailyClimateTable thead th {color:#526951;letter-spacing:.06em;}
 .dailyClimateTable tbody td.summary,.matrixTable tbody td.matrixTotal {background:#e5ebde;color:#334d36;}
 .dailyClimateTable tbody td.selected {outline-color:#55764f;}
-.tabLoadingOverlay {background:#173a313d;}
-.tabLoadingOverlayCard {border:1px solid #dce3db;border-radius:14px;background:#fafcf8;color:#203a32;box-shadow:0 16px 50px #173a3126;padding:24px;}
-.tabLoadingOverlayEyebrow,.tabLoadingOverlayCopy {color:#526951;letter-spacing:.03em;}
-.tabLoadingOverlayTitle {font-size:1.5rem;line-height:1.3;}
-.tabStatusTrack {background:#dce3db;height:4px;}
-.tabStatusBar {background:linear-gradient(90deg,transparent,#64854c,transparent);}
 .loadingSky {background:linear-gradient(145deg,#e5eddf,#fafcf8);border:1px solid #dce3db;color:#203a32;}
 .loadingSky p {font-size:1.25rem;}
 .loadingSky small {font-size:1rem;color:#526951;opacity:1;}
 .weatherLoadingMark {width:72px;height:72px;flex-shrink:0;color:#64854c;animation:observatoryBreathe 2.4s ease-in-out infinite;}
 @keyframes observatoryBreathe {50% {opacity:.55;transform:translateY(-3px)}}
-@media(max-width:740px){.observatoryMasthead{flex-wrap:wrap}.observatoryBrand{font-size:1rem;flex-wrap:wrap}.observatoryMapLink{max-width:none;text-align:left}.secondaryTabs{gap:22px}.primaryTab{padding:8px 14px}.tabLoadingOverlayTop{align-items:flex-start}.weatherLoadingMark{width:52px;height:52px}.observatoryTitleRow h1{font-size:2rem}}
-@media(prefers-reduced-motion:reduce){.weatherLoadingMark,.tabLoadingRadar,.tabLoadingRadarSweep,.tabLoadingRadarDot{animation:none}}
+@media(max-width:740px){.observatoryMasthead{flex-wrap:wrap}.observatoryBrand{font-size:1rem;flex-wrap:wrap}.observatoryMapLink{max-width:none;text-align:left}.secondaryTabs{gap:22px}.primaryTab{padding:8px 14px}.weatherLoadingMark{width:52px;height:52px}.observatoryTitleRow h1{font-size:2rem}}
+@media(prefers-reduced-motion:reduce){.weatherLoadingMark{animation:none}}
 
 .summariesCanvas::before {background:none;}
-.storyHero,.dayDetailHero,.softCard,.recordsHero,.recordCard {background:#fafcf8;border:1px solid #dce3db;border-radius:12px;box-shadow:none;}
+.storyHero,.softCard {background:#fafcf8;border:1px solid #dce3db;border-radius:12px;box-shadow:none;}
 .storyEyebrow,.storyStatLabel,.softCardSubtitle,.calendarLegendCaption {color:#526951;letter-spacing:.06em;}
 .storyStat,.periodNav {background:#e9eee5;border-color:#dce3db;}
-.calendarDayInkInverse .calendarDayCondition,.calendarDayCondition {color:#334d36;}
+.calendarDayCondition {color:#334d36;}
 .periodNavButton,.periodNavTodayLink {color:#365b40;border-color:#cddac8;background:#fafcf8;}
 .stationTrendAxisText {font-size:12px;}
 .page :global(.text-xs) {font-size:.875rem;line-height:1.5;}
@@ -2057,11 +1540,6 @@
   justify-items: start;
   gap: 8px;
   padding: 0 0 16px;
-}
-.periodControlLabel {
-  color: #526951;
-  font-size: .875rem;
-  font-weight: 500;
 }
 .primaryTabs {
   order: 0;

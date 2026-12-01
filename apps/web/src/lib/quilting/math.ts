@@ -670,25 +670,3 @@ export function bindingPlan({
     yardage: roundUpTo(inchesOfYardage / 36, 0.125),
   };
 }
-
-export function yardageForPieces({
-  pieceWidth,
-  pieceHeight,
-  quantity,
-  usableWidth = 40,
-}: {
-  pieceWidth: number;
-  pieceHeight: number;
-  quantity: number;
-  usableWidth?: number;
-}) {
-  const across = Math.max(1, Math.floor(usableWidth / pieceWidth));
-  const rows = Math.ceil(quantity / across);
-  const inches = rows * pieceHeight;
-  return {
-    across,
-    rows,
-    inches,
-    yardage: roundUpTo(inches / 36, 0.125),
-  };
-}

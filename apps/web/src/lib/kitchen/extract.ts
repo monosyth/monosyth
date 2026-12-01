@@ -38,12 +38,6 @@ export function extractRecipeFromHtml(html: string, pageUrl: string): ExtractedR
   return null;
 }
 
-/** Plain text of the page for the AI fallback. */
-export function pageTextForAi(html: string) {
-  const root = parse(html, { comment: false });
-  return visibleText(root).slice(0, 200_000);
-}
-
 export function pageTitle(html: string) {
   const root = parse(html);
   return decodeEntities(

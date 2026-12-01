@@ -86,6 +86,3 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
-.section {background:#fafcf8;border:1px solid #dce3db;border-radius:12px;color:#203a32;}
-.eyebrow,.intro,.latestLabel {color:#526951;letter-spacing:.06em;}
