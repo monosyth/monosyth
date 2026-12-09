@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { FontPreloads, interFonts } from "@/fonts";
+import "@/fonts/inter.css";
 import { CopyButton } from "./copy-button";
 import { honeymoonFund, newsletter } from "./content";
 import { paymentLogos } from "./payment-logos";
@@ -69,7 +71,8 @@ export default function ChristmasNewsletterPage() {
   const hasFund = Boolean(venmo || cashApp || zelle.value);
 
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${interFonts}`}>
+      <FontPreloads set="inter" />
       <article className={styles.card}>
         <header className={styles.banner}>
           <Trees side="left" />
