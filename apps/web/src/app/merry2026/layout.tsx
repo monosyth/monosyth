@@ -5,12 +5,12 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://monosyth.com";
 export const metadata: Metadata = {
   title: "Happy Holidays from Dallas & Scott",
   description: "Happy holidays from the newlyweds, Dallas & Scott.",
-  alternates: { canonical: `${siteUrl}/christmas2026` },
+  alternates: { canonical: `${siteUrl}/merry2026` },
   robots: { index: false, follow: false, noarchive: true },
   openGraph: {
     title: "Happy Holidays from Dallas & Scott",
     description: "Happy holidays from the newlyweds, Dallas & Scott.",
-    url: "/christmas2026",
+    url: "/merry2026",
     type: "article",
   },
   twitter: { card: "summary", title: "Happy Holidays from Dallas & Scott", description: "Happy holidays from the newlyweds, Dallas & Scott." },

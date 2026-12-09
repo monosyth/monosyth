@@ -111,7 +111,7 @@ export default function ChristmasNewsletterPage() {
                   <a className={styles.method} style={brand("venmo")} href={`https://venmo.com/u/${encodeURIComponent(venmo)}`} target="_blank" rel="noopener noreferrer">
                     <Logo name="venmo" />
                     <span className={styles.methodHandle}>@{venmo}</span>
-                    <Image className={styles.qr} src="/christmas2026/venmo-qr.svg" alt="" width={132} height={132} unoptimized />
+                    <Image className={styles.qr} src="/merry2026/venmo-qr.svg" alt="" width={132} height={132} unoptimized />
                     <span className={styles.methodAction}>Scan with your phone, or click to open Venmo</span>
                   </a>
                 </li>
@@ -121,7 +121,7 @@ export default function ChristmasNewsletterPage() {
                   <a className={styles.method} style={brand("cashApp")} href={`https://cash.app/$${encodeURIComponent(cashApp)}`} target="_blank" rel="noopener noreferrer">
                     <Logo name="cashApp" />
                     <span className={styles.methodHandle}>${cashApp}</span>
-                    <Image className={styles.qr} src="/christmas2026/cashapp-qr.svg" alt="" width={132} height={132} unoptimized />
+                    <Image className={styles.qr} src="/merry2026/cashapp-qr.svg" alt="" width={132} height={132} unoptimized />
                     <span className={styles.methodAction}>Scan with your phone, or click to open Cash App</span>
                   </a>
                 </li>
