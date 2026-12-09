@@ -12,10 +12,8 @@
   min-height: 100svh;
   padding: clamp(0px, 4vw, 48px) clamp(0px, 4vw, 48px);
   background: #3a1414;
-  --display: "Playfair Display", Georgia, serif;
-
   color: var(--ink);
-  font-family: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Playfair Display", Georgia, serif;
 }
 
 .card {
@@ -79,7 +77,6 @@
   position: relative;
   margin: 0;
   color: #f6ede2;
-  font-family: var(--display);
   font-size: clamp(1.7rem, 6.4vw, 3.2rem);
   font-weight: 400;
   letter-spacing: 0.16em;
@@ -92,7 +89,6 @@
   position: relative;
   margin: 10px 0 0;
   color: var(--gold-text);
-  font-family: var(--display);
   font-size: clamp(1.25rem, 4.2vw, 1.9rem);
   font-style: italic;
 }
@@ -135,20 +131,19 @@
 
 .letter {
   padding: clamp(32px, 7vw, 56px) clamp(20px, 7vw, 60px) clamp(28px, 6vw, 44px);
-  font-size: clamp(1.1rem, 2.6vw, 1.2rem);
-  line-height: 1.7;
+  font-size: clamp(1.05rem, 2.6vw, 1.2rem);
+  line-height: 1.6;
 }
 
 .letter p {
-  margin: 0 0 1em;
+  margin: 0 0 0.9em;
 }
 
 .lead::first-letter {
   float: left;
-  margin: 0.08em 0.12em 0 0;
+  margin: 0.06em 0.1em 0 0;
   color: var(--red);
-  font-family: var(--display);
-  font-size: 3.9em;
+  font-size: 4.1em;
   line-height: 0.8;
 }
 
@@ -159,14 +154,12 @@
 
 .letter .closing {
   margin: 0;
-  font-family: var(--display);
   font-style: italic;
 }
 
 .letter .signature {
   margin: 0;
   color: var(--red);
-  font-family: var(--display);
   font-size: clamp(2rem, 6vw, 2.6rem);
   font-style: italic;
   line-height: 1.2;
@@ -211,6 +204,7 @@
   margin: 10px auto 22px;
   max-width: 30em;
   color: var(--ink-soft);
+  font-style: italic;
 }
 
 .methods {
