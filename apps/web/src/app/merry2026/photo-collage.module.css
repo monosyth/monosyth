@@ -4,7 +4,7 @@
   --ink: #2b2420;
   --ink-soft: #5f554c;
 
-  margin: 0 clamp(16px, 6vw, 52px) clamp(40px, 7vw, 64px);
+  margin: 0 clamp(16px, 5vw, 40px) clamp(40px, 7vw, 64px);
 }
 
 .intro {
@@ -55,9 +55,7 @@
   text-transform: uppercase;
 }
 
-/* Grid: six columns on wider screens. Photos in a row share a photo height; borders and captions make prints stand a little taller, which staggers the collage on purpose. */
-
-/* Phones: one photo per row, like a feed. */
+/* Phones: one photo per row, like a feed. Wider screens: two to a row. */
 .grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -74,24 +72,18 @@
 
 @media (min-width: 620px) {
   .grid {
-    grid-template-columns: repeat(6, 1fr);
-    gap: 34px 22px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 40px 30px;
   }
 
-  .span2 {
-    grid-column: span 2;
+  .full {
+    grid-column: 1 / -1;
   }
 
-  .span3 {
-    grid-column: span 3;
-  }
-
-  .span4 {
-    grid-column: span 4;
-  }
-
-  .span6 {
-    grid-column: span 6;
+  .solo {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 15px);
   }
 }
 
@@ -122,27 +114,23 @@
   aspect-ratio: 3 / 2;
 }
 
-.span6.wide .frame {
-  aspect-ratio: 16 / 9;
+.full.wide .frame {
+  aspect-ratio: 16 / 10;
 }
 
-/* A photo that takes the height of the wide photo beside it. On phones it stands alone. */
-.fill .frame {
-  aspect-ratio: 2 / 3;
+/* The framed photo at the top of the letter: centred on phones, beside the opening paragraph on wider screens. */
+.featured {
+  position: relative;
+  z-index: 1;
+  width: min(78%, 300px);
+  margin: 6px auto 34px;
 }
 
 @media (min-width: 620px) {
-  .fill {
-    align-self: stretch;
-  }
-
-  .fill .figure,
-  .fill .frame {
-    height: 100%;
-  }
-
-  .fill .frame {
-    aspect-ratio: auto;
+  .featured {
+    float: right;
+    width: clamp(200px, 38%, 260px);
+    margin: 6px -6px 20px 28px;
   }
 }
 

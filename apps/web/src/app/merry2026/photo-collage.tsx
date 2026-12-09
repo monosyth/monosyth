@@ -8,8 +8,9 @@ type Accent = "trees-left" | "trees-right" | "star-left" | "star-right" | "tape"
 type Pick = {
   id: number;
   alt: string;
-  span: 2 | 3 | 4 | 6;
-  shape: "tall" | "portrait" | "wide" | "fill";
+  /** half: two to a row on wider screens; full: the whole row; solo: half width, centred on its own row. */
+  layout: "half" | "full" | "solo";
+  shape: "tall" | "portrait" | "wide";
   treatment: Treatment;
   accents?: Accent[];
   tilt?: number;
@@ -17,20 +18,22 @@ type Pick = {
   focus?: string;
 };
 
-/** Twelve favourites, in the order of the day. Each row's photos share a height. */
+/** Shown at the top of the letter, in the same print style as the collage. */
+const featured: Pick = { id: 246, alt: "Dallas and Scott posing in red bar chairs beneath a glittering ceiling", layout: "half", shape: "portrait", treatment: "print", tilt: 2.5, accents: ["tape", "star-left", "star-right"], caption: "Merry & married", focus: "50% 60%" };
+
+/** Eleven more favourites, in the order of the day: at most two to a row, with paired photos the same shape. */
 const picks: Pick[] = [
-  { id: 15, alt: "The Chapel of the Flowers welcome sign for Dallas and Scott, with their rings and boutonnière", span: 3, shape: "portrait", treatment: "print", tilt: -2, accents: ["tape"], caption: "07 · 31 · 26", focus: "50% 40%" },
-  { id: 19, alt: "Dallas and Scott walking back up the aisle under a ceiling of white flowers", span: 3, shape: "portrait", treatment: "bare", accents: ["star-right", "trees-left"], focus: "50% 60%" },
-  { id: 162, alt: "Their red and white heart cake surrounded by playing cards, poker chips and champagne", span: 6, shape: "wide", treatment: "gilt", accents: ["trees-right", "sparkles"], focus: "50% 30%" },
-  { id: 42, alt: "Dallas and Scott kissing at the altar", span: 2, shape: "tall", treatment: "bare", accents: ["star-left"], focus: "55% 50%" },
-  { id: 58, alt: "Dallas and Scott in front of a glowing heart arch of white flowers", span: 2, shape: "tall", treatment: "print", tilt: 1.5, caption: "Forever", focus: "45% 60%" },
-  { id: 52, alt: "Black and white photo of Dallas and Scott playfully posing for the camera in the chapel", span: 2, shape: "tall", treatment: "gilt", focus: "40% 50%" },
-  { id: 163, alt: "The engraved cake knife and server resting on playing cards and poker chips", span: 4, shape: "wide", treatment: "print", tilt: -1, accents: ["tape-left"], caption: "Lucky in love", focus: "50% 45%" },
-  { id: 186, alt: "Dallas and Scott tossing playing cards into the air beside their cake", span: 2, shape: "fill", treatment: "bare", accents: ["trees-left"], focus: "45% 50%" },
-  { id: 127, alt: "Dallas and Scott relaxing on a red sofa under the lights", span: 3, shape: "portrait", treatment: "gilt", accents: ["star-right"], focus: "55% 60%" },
-  { id: 242, alt: "Dallas and Scott together at a bright red and gold bar", span: 3, shape: "portrait", treatment: "print", tilt: 2, caption: "Cheers", focus: "50% 55%" },
-  { id: 246, alt: "Dallas and Scott posing in red bar chairs beneath a glittering ceiling", span: 3, shape: "portrait", treatment: "bare", accents: ["trees-right", "star-left"], focus: "50% 60%" },
-  { id: 257, alt: "Dallas and Scott beneath the glowing red California Hotel neon sign", span: 3, shape: "portrait", treatment: "print", tilt: -1.5, accents: ["tape-left"], caption: "Just married", focus: "50% 70%" },
+  { id: 15, alt: "The Chapel of the Flowers welcome sign for Dallas and Scott, with their rings and boutonnière", layout: "half", shape: "portrait", treatment: "print", tilt: -2, accents: ["tape"], caption: "07 · 31 · 26", focus: "50% 40%" },
+  { id: 19, alt: "Dallas and Scott walking back up the aisle under a ceiling of white flowers", layout: "half", shape: "portrait", treatment: "bare", accents: ["star-right", "trees-left"], focus: "50% 60%" },
+  { id: 162, alt: "Their red and white heart cake surrounded by playing cards, poker chips and champagne", layout: "full", shape: "wide", treatment: "gilt", accents: ["trees-right", "sparkles"], focus: "50% 30%" },
+  { id: 42, alt: "Dallas and Scott kissing at the altar", layout: "half", shape: "tall", treatment: "bare", accents: ["star-left"], focus: "55% 50%" },
+  { id: 58, alt: "Dallas and Scott in front of a glowing heart arch of white flowers", layout: "half", shape: "tall", treatment: "print", tilt: 1.5, caption: "Forever", focus: "45% 60%" },
+  { id: 52, alt: "Black and white photo of Dallas and Scott playfully posing for the camera in the chapel", layout: "half", shape: "tall", treatment: "gilt", focus: "40% 50%" },
+  { id: 186, alt: "Dallas and Scott tossing playing cards into the air beside their cake", layout: "half", shape: "tall", treatment: "bare", accents: ["trees-left"], focus: "45% 50%" },
+  { id: 163, alt: "The engraved cake knife and server resting on playing cards and poker chips", layout: "full", shape: "wide", treatment: "print", tilt: -1, accents: ["tape-left"], caption: "Lucky in love", focus: "50% 45%" },
+  { id: 127, alt: "Dallas and Scott relaxing on a red sofa under the lights", layout: "half", shape: "portrait", treatment: "gilt", accents: ["star-right"], focus: "55% 60%" },
+  { id: 242, alt: "Dallas and Scott together at a bright red and gold bar", layout: "half", shape: "portrait", treatment: "print", tilt: 2, caption: "Cheers", focus: "50% 55%" },
+  { id: 257, alt: "Dallas and Scott beneath the glowing red California Hotel neon sign", layout: "solo", shape: "portrait", treatment: "print", tilt: -1.5, accents: ["tape-left"], caption: "Just married", focus: "50% 70%" },
 ];
 
 const byId = new Map(allPhotos.map((photo) => [photo.id, photo]));
@@ -87,6 +90,45 @@ function Accents({ accents, uid }: { accents: Accent[]; uid: number }) {
   );
 }
 
+function Photo({ pick, sizes, eager = false }: { pick: Pick; sizes: string; eager?: boolean }) {
+  const photo = byId.get(pick.id);
+  if (!photo) return null;
+  return (
+    <>
+      <figure className={styles.figure}>
+        <div className={styles.frame}>
+          <img
+            src={photo.thumb}
+            srcSet={`${photo.thumb} ${fittedWidth(photo, 720)}w, ${photo.view} ${fittedWidth(photo, 2200)}w`}
+            sizes={sizes}
+            width={photo.width}
+            height={photo.height}
+            alt={pick.alt}
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            style={pick.focus ? { objectPosition: pick.focus } : undefined}
+          />
+        </div>
+        {pick.caption ? <figcaption className={styles.caption}>{pick.caption}</figcaption> : null}
+      </figure>
+      {pick.accents ? <Accents accents={pick.accents} uid={pick.id} /> : null}
+    </>
+  );
+}
+
+function tiltStyle(pick: Pick) {
+  return pick.tilt ? ({ "--tilt": `${pick.tilt}deg` } as React.CSSProperties) : undefined;
+}
+
+/** The framed photo beside the opening of the letter. */
+export function FeaturedPhoto() {
+  return (
+    <div className={`${styles.featured} ${styles[featured.shape]} ${styles[featured.treatment]}`} style={tiltStyle(featured)}>
+      <Photo pick={featured} sizes="(max-width: 620px) 62vw, 260px" eager />
+    </div>
+  );
+}
+
 export function PhotoCollage() {
   return (
     <section className={styles.collage} aria-labelledby="photos-heading">
@@ -97,36 +139,11 @@ export function PhotoCollage() {
       </header>
 
       <ul className={styles.grid}>
-        {picks.map((pick) => {
-          const photo = byId.get(pick.id);
-          if (!photo) return null;
-          const sizes = pick.span === 6 ? "(max-width: 620px) 92vw, 640px" : pick.span >= 3 ? "(max-width: 620px) 92vw, 330px" : "(max-width: 620px) 92vw, 220px";
-          return (
-            <li
-              key={pick.id}
-              className={`${styles.item} ${styles[`span${pick.span}`]} ${styles[pick.shape]} ${styles[pick.treatment]}`}
-              style={pick.tilt ? ({ "--tilt": `${pick.tilt}deg` } as React.CSSProperties) : undefined}
-            >
-              <figure className={styles.figure}>
-                <div className={styles.frame}>
-                  <img
-                    src={photo.thumb}
-                    srcSet={`${photo.thumb} ${fittedWidth(photo, 720)}w, ${photo.view} ${fittedWidth(photo, 2200)}w`}
-                    sizes={sizes}
-                    width={photo.width}
-                    height={photo.height}
-                    alt={pick.alt}
-                    loading="lazy"
-                    decoding="async"
-                    style={pick.focus ? { objectPosition: pick.focus } : undefined}
-                  />
-                </div>
-                {pick.caption ? <figcaption className={styles.caption}>{pick.caption}</figcaption> : null}
-              </figure>
-              {pick.accents ? <Accents accents={pick.accents} uid={pick.id} /> : null}
-            </li>
-          );
-        })}
+        {picks.map((pick) => (
+          <li key={pick.id} className={`${styles.item} ${styles[pick.layout]} ${styles[pick.shape]} ${styles[pick.treatment]}`} style={tiltStyle(pick)}>
+            <Photo pick={pick} sizes={pick.layout === "full" ? "(max-width: 620px) 92vw, 680px" : "(max-width: 620px) 92vw, 340px"} />
+          </li>
+        ))}
       </ul>
     </section>
   );

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import Image from "next/image";
-import { PhotoCollage } from "./photo-collage";
+import { FeaturedPhoto, PhotoCollage } from "./photo-collage";
 import { CopyButton } from "./copy-button";
 import { honeymoonFund, newsletter } from "./content";
 import { paymentLogos } from "./payment-logos";
@@ -86,6 +86,7 @@ export default function ChristmasNewsletterPage() {
         </header>
 
         <div className={styles.letter}>
+          <FeaturedPhoto />
           {newsletter.paragraphs.map((text, index) => (
             <p key={index} className={index === 0 ? styles.lead : undefined}>{text}</p>
           ))}
