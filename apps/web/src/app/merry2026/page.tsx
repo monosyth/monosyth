@@ -1,9 +1,11 @@
 import type { CSSProperties } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { PhotoCollage } from "./photo-collage";
 import { CopyButton } from "./copy-button";
 import { honeymoonFund, newsletter } from "./content";
 import { paymentLogos } from "./payment-logos";
+import { FontPreloads } from "@/fonts";
+import "@/fonts/letter.css";
 import styles from "./page.module.css";
 
 type PaymentName = keyof typeof paymentLogos;
@@ -70,6 +72,7 @@ export default function ChristmasNewsletterPage() {
 
   return (
     <main className={styles.page}>
+      <FontPreloads set="letter" />
       <article className={styles.card}>
         <header className={styles.banner}>
           <Trees side="left" />
@@ -142,8 +145,10 @@ export default function ChristmasNewsletterPage() {
           </section>
         ) : null}
 
+        <PhotoCollage />
+
         <footer className={styles.footer}>
-          <Link className={styles.photosLink} href={newsletter.photos.href}>{newsletter.photos.label}</Link>
+          <div className={styles.divider} aria-hidden="true"><span /></div>
         </footer>
       </article>
     </main>

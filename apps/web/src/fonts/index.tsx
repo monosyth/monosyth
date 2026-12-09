@@ -20,6 +20,9 @@ const files = {
   "move": [
     "archivo-black-4eca2abdbb.woff2",
     "ibm-plex-sans-056e4e2459.woff2"
+  ],
+  "letter": [
+    "source-serif-4-2a24bad466.woff2"
   ]
 } as const;
 

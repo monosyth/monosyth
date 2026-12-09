@@ -18,7 +18,6 @@ export const newsletter = {
     heading: "Our New Address",
     lines: ["18344 Wallingford Ave N", "Shoreline, WA 98133"],
   },
-  photos: { label: "More wedding photos", href: "/dallas-and-scott" },
 };
 
 /**
